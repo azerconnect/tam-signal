@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Statistik hesabat — Tam Siqnal</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2300315D'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%2300B6F9'/%3E%3C/svg%3E" />
+  <style>
+    .stat-grid { display:grid; gap:14px; grid-template-columns: repeat(auto-fit,minmax(min(160px,100%),1fr)); }
+    .stat-box { border:1px solid var(--line); border-radius:14px; padding:16px; background:rgba(3,22,38,.7); }
+    .stat-box b { display:block; font-family:var(--mono); font-size:24px; margin-top:4px; }
+    .bars { display:grid; gap:10px; }
+    .bar-row { display:grid; grid-template-columns: 140px 1fr 60px; gap:12px; align-items:center; font-size:13px; }
+    .bar-track { height:10px; border-radius:999px; background:rgba(0,182,249,.12); overflow:hidden; }
+    .bar-fill { height:100%; background:linear-gradient(90deg,var(--green-dark),var(--green)); }
+    @media print { .noprint { display:none !important; } }
+  </style>
+</head>
+<body>
+<div class="page">
+  <header class="topbar noprint">
+    <div class="brand">
+      <div data-logo></div>
+      <div class="brand__project" data-i18n="stats.title">Statistik hesabat</div>
+    </div>
+    <div class="topbar__right">
+      <a class="btn btn--ghost btn--sm" href="/admin" data-i18n="common.back">Geri</a>
+      <button class="btn btn--ghost btn--sm" id="csvBtn" type="button" class="keep" data-i18n="stats.export">CSV yüklə</button>
+      <button class="btn btn--ghost btn--sm keep" id="printBtn" type="button" data-i18n="stats.print">Çap et</button>
+      <div class="lang-switch">
+        <button data-lang-btn="az" type="button">AZ</button>
+        <button data-lang-btn="en" type="button">EN</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap" style="max-width:1100px">
+    <div id="loginView" class="card hide" style="max-width:440px;margin:9vh auto">
+      <div class="eyebrow">Azerconnect Group · Tam siqnal</div>
+      <h2 data-i18n="admin.login">Aparıcı girişi</h2>
+      <div class="field" style="margin-top:12px"><label data-i18n="admin.password">Parol</label><input id="password" type="password" /></div>
+      <button class="btn btn--block" id="loginBtn" type="button" data-i18n="admin.enter">Daxil ol</button>
+      <p class="small" style="color:#ffb3b5;margin-top:8px" id="loginErr"></p>
+    </div>
+
+    <div id="report" class="stack hide" style="gap:20px">
+      <div class="row row--between">
+        <div>
+          <div class="eyebrow" data-i18n="stats.title">Statistik hesabat</div>
+          <h1 style="font-size:clamp(24px,4vw,36px);margin:0" id="teamName">—</h1>
+          <p class="muted small" id="meta">—</p>
+        </div>
+        <div class="center">
+          <div class="code-big mono" id="codeBig">------</div>
+          <div class="tiny muted" id="statusPill">—</div>
+        </div>
+      </div>
+
+      <div class="stat-grid" id="overview"></div>
+
+      <div class="card">
+        <div class="panel-title"><h3 data-i18n="stats.teamProgress">Missiyalar üzrə irəliləyiş</h3><span class="mono" id="progressPct">0%</span></div>
+        <div class="bars" id="missionBars"></div>
+        <div class="divider"></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th data-i18n="results.mission">Missiya</th>
+              <th data-i18n="admin.value">Dəyər</th>
+              <th data-i18n="results.missionTime">Tamamlanma anı</th>
+              <th data-i18n="results.attempts">Cəhdlər</th>
+              <th data-i18n="stats.answer">Düzgün cavab</th>
+            </tr></thead>
+            <tbody id="missionTable"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="panel-title"><h3 data-i18n="stats.participants">İştirakçılar</h3></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th data-i18n="admin.seat">Nömrə</th>
+              <th data-i18n="admin.name">Ad Soyad</th>
+              <th data-i18n="admin.department">Departament</th>
+              <th data-i18n="admin.position">Vəzifə</th>
+              <th data-i18n="admin.ready">Hazır</th>
+              <th data-i18n="m1.shareTitle">Paylaşım</th>
+              <th data-i18n="m2.unlocked">Modul</th>
+              <th data-i18n="m2.placed">Xəritə</th>
+              <th data-i18n="admin.connection">Bağlantı</th>
+            </tr></thead>
+            <tbody id="participantsTable"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="panel-title"><h3 data-i18n="stats.timeline">Hadisələr xronologiyası</h3></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th style="width:120px">TIME</th><th>EVENT</th></tr></thead>
+            <tbody id="eventsTable"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="values" data-values="compact"></div>
+    </div>
+  </main>
+
+  <footer class="footer"><span>© Azerconnect Group · Tam siqnal</span><span class="mono" id="generated"></span></footer>
+</div>
+
+<script src="/js/i18n.js"></script>
+<script src="/js/audio.js"></script>
+<script src="/js/common.js"></script>
+<script>
+(function () {
+  const code = (App.Params.get('room') || '').replace(/\D/g, '');
+  let stats = null;
+  const $ = App.$;
+
+  function showLogin() {
+    $('#loginView').classList.remove('hide');
+    $('#report').classList.add('hide');
+  }
+
+  async function load() {
+    try {
+      const res = await App.api('/api/stats?code=' + code);
+      stats = res.stats;
+      $('#loginView').classList.add('hide');
+      $('#report').classList.remove('hide');
+      render();
+    } catch (e) {
+      if (e.status === 401) showLogin();
+      else { $('#loginView').classList.add('hide'); $('#report').classList.remove('hide'); $('#teamName').textContent = I18N.t('err.ROOM_NOT_FOUND'); }
+    }
+  }
+
+  async function login() {
+    try {
+      const res = await App.api('/api/admin/login', { method: 'POST', body: { password: $('#password').value }, admin: false });
+      App.Session.saveAdmin(res.token);
+      load();
+    } catch (e) {
+      $('#loginErr').textContent = I18N.t('admin.wrongPassword');
+    }
+  }
+  $('#loginBtn').addEventListener('click', login);
+  $('#password').addEventListener('keydown', (e) => { if (e.key === 'Enter') login(); });
+
+  function box(label, value) {
+    return '<div class="stat-box"><span class="tiny muted">' + label + '</span><b>' + value + '</b></div>';
+  }
+
+  const CORRECT = { m1: 'A → E → D → B → C · 73826', m2: 'açarlar 2641 / 5830 / 9174 / 4062 / 7318', m3: 'A → C → E → F → H · 48215' };
+
+  function render() {
+    if (!stats) return;
+    const s = stats;
+    $('#teamName').textContent = s.teamName;
+    $('#codeBig').textContent = s.code;
+    $('#statusPill').textContent = s.status.toUpperCase();
+    $('#meta').textContent = I18N.t('results.elapsed') + ': ' + App.fmtClock(s.elapsedMs) + ' · ' +
+      I18N.t('admin.timeLeft') + ': ' + App.fmtClock(s.remainingMs) + ' · ' +
+      (I18N.getLang() === 'az' ? 'Yaradıldı' : 'Created') + ': ' + App.fmtDateTime(s.createdAt);
+
+    $('#overview').innerHTML =
+      box(I18N.t('results.elapsed'), App.fmtClock(s.elapsedMs)) +
+      box(I18N.t('results.progress'), s.progress.percent + '%') +
+      box(I18N.t('admin.extend'), App.fmtClock(s.extendedMs)) +
+      box(I18N.t('common.team'), s.participants.filter((p) => !p.empty).length + '/5') +
+      box(I18N.t('results.attempts'), s.attempts.m1 + s.attempts.m3 + s.attempts.final);
+
+    $('#progressPct').textContent = s.progress.percent + '%';
+
+    const missions = [
+      { key: 'm1', done: s.progress.m1 },
+      { key: 'm2', done: s.progress.m2 },
+      { key: 'm3', done: s.progress.m3 }
+    ];
+    $('#missionBars').innerHTML = missions.map((m) => {
+      const pct = m.done ? 100 : 0;
+      return '<div class="bar-row"><span>' + I18N.t('mission.' + m.key + '.name') + '</span>' +
+        '<div class="bar-track"><div class="bar-fill" style="width:' + pct + '%"></div></div>' +
+        '<span class="mono">' + pct + '%</span></div>';
+    }).join('');
+
+    $('#missionTable').innerHTML = missions.map((m) => {
+      const t = s.missionTimes[m.key];
+      return '<tr><td><b>' + I18N.t('mission.' + m.key + '.name') + '</b></td>' +
+        '<td class="small muted">' + App.VALUES_META[m.value != null ? m.value : missions.indexOf(m)][I18N.getLang()] + '</td>' +
+        '<td class="mono">' + (t != null ? App.fmtClock(t) : '—') + '</td>' +
+        '<td class="mono">' + (m.key === 'm1' ? s.attempts.m1 : m.key === 'm3' ? s.attempts.m3 : '—') + '</td>' +
+        '<td class="small mono" style="color:#8ee06a">' + CORRECT[m.key] + '</td></tr>';
+    }).join('');
+
+    $('#participantsTable').innerHTML = s.participants.map((p) => {
+      if (p.empty) return '<tr><td class="mono">' + String(p.seat).padStart(2, '0') + '</td><td colspan="8" class="muted">' + I18N.t('common.waiting') + '</td></tr>';
+      return '<tr><td class="mono">' + String(p.seat).padStart(2, '0') + '</td>' +
+        '<td>' + p.fullName + '</td><td class="small">' + p.department + '</td><td class="small">' + p.position + '</td>' +
+        '<td>' + (p.ready ? '✓' : '—') + '</td>' +
+        '<td>' + (p.shareConfirmed ? '✓' : '—') + '</td>' +
+        '<td>' + (p.unlocked ? '✓' : '—') + '</td>' +
+        '<td>' + (p.placed ? '✓' : '—') + '</td>' +
+        '<td>' + (p.online ? '<span class="pill pill--green"><span class="dot"></span>online</span>' : '<span class="pill pill--neutral"><span class="dot dot--off"></span>offline</span>') + '</td></tr>';
+    }).join('');
+
+    $('#eventsTable').innerHTML = s.events.map((e) =>
+      '<tr><td class="mono small">' + new Date(e.t).toLocaleTimeString('az-AZ') + '</td>' +
+      '<td class="small">' + e.type + (e.seat ? ' · P' + String(e.seat).padStart(2, '0') : '') +
+      (e.meta ? ' <span class="muted mono">' + JSON.stringify(e.meta) + '</span>' : '') + '</td></tr>'
+    ).join('');
+
+    $('#generated').textContent = I18N.t('stats.title') + ' · ' + new Date().toLocaleString('az-AZ');
+  }
+
+  $('#csvBtn').addEventListener('click', () => {
+    if (!stats) return;
+    const s = stats;
+    const rows = [];
+    rows.push(['Team', s.teamName]);
+    rows.push(['Room', s.code]);
+    rows.push(['Status', s.status]);
+    rows.push(['Progress %', s.progress.percent]);
+    rows.push(['Elapsed', App.fmtClock(s.elapsedMs)]);
+    rows.push([]);
+    rows.push(['Seat', 'Name', 'Department', 'Position', 'Ready', 'Shared', 'Module', 'Map', 'Online']);
+    s.participants.forEach((p) => {
+      if (p.empty) return rows.push([p.seat, '—']);
+      rows.push([p.seat, p.fullName, p.department, p.position, p.ready ? 1 : 0, p.shareConfirmed ? 1 : 0, p.unlocked ? 1 : 0, p.placed ? 1 : 0, p.online ? 1 : 0]);
+    });
+    rows.push([]);
+    rows.push(['Mission', 'Completed at (s)', 'Attempts']);
+    ['m1','m2','m3'].forEach((k) => rows.push([k, s.missionTimes[k] != null ? Math.round(s.missionTimes[k] / 1000) : '', k === 'm1' ? s.attempts.m1 : k === 'm3' ? s.attempts.m3 : '']));
+    const csv = rows.map((r) => r.map((c) => '"' + String(c == null ? '' : c).replace(/"/g, '""') + '"').join(',')).join('\n');
+    const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'tam-siqlal-hesabat-' + s.code + '.csv';
+    a.click();
+  });
+
+  $('#printBtn').addEventListener('click', () => window.print());
+  document.addEventListener('langchange', () => { if (stats) render(); });
+
+  if (!code) { $('#teamName').textContent = '—'; }
+  else load();
+})();
+</script>
+</body>
+</html>

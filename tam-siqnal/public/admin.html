@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Aparıcı paneli — Tam Siqnal</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2300315D'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%2300B6F9'/%3E%3C/svg%3E" />
+  <style>
+    .admin-sec { display: grid; gap: 14px; }
+    .admin-controls { display: flex; gap: 8px; flex-wrap: wrap; }
+    .answer-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
+    .answer-box { border: 1px solid rgba(229,72,77,.35); border-radius: 12px; padding: 14px; background: rgba(229,72,77,.06); }
+    .answer-box b { color: #ffb3b5; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; display: block; margin-bottom: 8px; }
+    .answer-box .v { font-family: var(--mono); font-size: 20px; letter-spacing: .12em; }
+    .event-log { max-height: 300px; overflow: auto; display: grid; gap: 6px; font-size: 12px; }
+    .event-row { display: grid; grid-template-columns: 76px 1fr; gap: 10px; padding: 6px 8px; border-radius: 8px; background: rgba(0, 182, 249, .05); }
+    .event-row b { color: var(--blue); font-family: var(--mono); font-weight: 600; }
+    .qr-mini { background: #fff; border-radius: 12px; padding: 8px; display: inline-block; }
+    .qr-mini img { width: 120px; height: 120px; display: block; }
+    .status-pill { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; font-weight: 700; }
+  </style>
+</head>
+<body>
+<div class="page">
+  <header class="topbar">
+    <div class="brand">
+      <div data-logo></div>
+      <div class="brand__project" data-i18n="admin.title">Aparıcının idarəetmə paneli</div>
+    </div>
+    <div class="topbar__right">
+      <a class="btn btn--ghost btn--sm" href="/screen" target="_blank" data-i18n="admin.screen">Ümumi ekranı aç</a>
+      <button class="icon-btn" data-sound-toggle type="button" aria-label="Səs">🔊</button>
+      <div class="lang-switch">
+        <button data-lang-btn="az" type="button">AZ</button>
+        <button data-lang-btn="en" type="button">EN</button>
+      </div>
+      <button class="btn btn--ghost btn--sm keep hide" id="logoutBtn" data-i18n="admin.logout">Çıxış</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- giriş -->
+    <section id="loginView" class="card card--glow hide" style="max-width:460px;margin:8vh auto">
+      <div class="eyebrow">Azerconnect Group · Tam siqnal</div>
+      <h1 style="font-size:26px" data-i18n="admin.login">Aparıcı girişi</h1>
+      <p class="small muted" data-i18n="admin.title">Aparıcının idarəetmə paneli</p>
+      <div class="field" style="margin-top:14px">
+        <label for="password" data-i18n="admin.password">Parol</label>
+        <input id="password" type="password" autocomplete="current-password" placeholder="••••••••" />
+      </div>
+      <button class="btn btn--block" id="loginBtn" type="button" data-i18n="admin.enter">Daxil ol</button>
+      <p class="small muted" style="margin-top:10px;color:#ffb3b5" id="loginErr"></p>
+    </section>
+
+    <!-- panel -->
+    <div id="panelView" class="admin-grid hide">
+      <!-- sol: otaqlar -->
+      <aside class="stack">
+        <div class="card">
+          <div class="panel-title"><h3 data-i18n="admin.rooms">Oyun otaqları</h3></div>
+          <div class="room-list" id="roomList"></div>
+          <div class="divider"></div>
+          <div class="field" style="margin-bottom:10px">
+            <label data-i18n="admin.teamName">Komandanın adı</label>
+            <input id="newTeamName" type="text" maxlength="60" placeholder="Komanda 01" />
+          </div>
+          <div class="field" style="margin-bottom:12px">
+            <label data-i18n="admin.scenario">Ssenari</label>
+            <select id="newScenario">
+              <option value="standard">Standart — 45 dəqiqə</option>
+              <option value="training">Təlim — 60 dəqiqə</option>
+            </select>
+          </div>
+          <button class="btn btn--block" id="createRoomBtn" type="button" data-i18n="admin.create">Otaq yarat</button>
+        </div>
+      </aside>
+
+      <!-- sağ: seçilmiş otaq -->
+      <section class="stack" id="roomPanel">
+        <div class="card" id="noRoomCard">
+          <p class="muted" data-i18n="admin.noRoomSelected">Otaq seçin</p>
+        </div>
+
+        <div id="roomBody" class="stack hide">
+          <!-- başlıq + kod -->
+          <div class="card card--glow">
+            <div class="row row--between" style="align-items:flex-start">
+              <div>
+                <div class="eyebrow" data-i18n="admin.roomCode">Giriş kodu</div>
+                <div class="code-big" id="aCode">------</div>
+                <div class="row small muted" style="margin-top:6px;gap:8px">
+                  <span id="aStatus" class="status-pill">—</span>
+                  <span>·</span>
+                  <span id="aTeam">—</span>
+                  <span>·</span>
+                  <span id="aScenario">—</span>
+                </div>
+              </div>
+              <div class="center">
+                <div class="qr-mini"><img id="aQr" alt="QR" /></div>
+                <div class="tiny muted" style="margin-top:6px;max-width:180px" id="aJoinUrl"></div>
+              </div>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="row row--between">
+              <div class="answer-grid" style="flex:1">
+                <div class="kv" style="grid-template-columns:auto auto;gap:4px 16px">
+                  <dt data-i18n="admin.timeLeft">Qalan vaxt</dt><dd class="mono" id="aTime">--:--</dd>
+                  <dt data-i18n="admin.progress">Bərpa</dt><dd class="mono" id="aProgress">0%</dd>
+                  <dt data-i18n="common.team">Komanda</dt><dd class="mono" id="aJoined">0/5</dd>
+                </div>
+                <div class="signal-bar" style="min-width:180px">
+                  <div class="signal-bar__track"><div class="signal-bar__fill" id="aFill" style="width:0%"></div></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="divider"></div>
+            <div class="admin-controls">
+              <button class="btn btn--green btn--sm" id="startBtn" type="button" data-i18n="admin.start">Oyunu başlat</button>
+              <button class="btn btn--ghost btn--sm" id="pauseBtn" type="button" data-i18n="admin.pause">Fasilə</button>
+              <button class="btn btn--ghost btn--sm" id="resumeBtn" type="button" data-i18n="admin.resume">Davam et</button>
+              <button class="btn btn--ghost btn--sm" id="extend5" type="button" data-i18n="admin.add5">+5 dəqiqə</button>
+              <button class="btn btn--ghost btn--sm" id="extend10" type="button" data-i18n="admin.add10">+10 dəqiqə</button>
+              <button class="btn btn--danger btn--sm" id="endBtn" type="button" data-i18n="admin.end">Oyunu bitir</button>
+              <button class="btn btn--ghost btn--sm" id="resetBtn" type="button" data-i18n="admin.reset">Oyunu sıfırla</button>
+              <button class="btn btn--ghost btn--sm" id="deleteRoomBtn" type="button" data-i18n="admin.deleteRoom">Otağı sil</button>
+              <a class="btn btn--ghost btn--sm" id="openStats" target="_blank" data-i18n="admin.openStats">Hesabatı aç</a>
+              <a class="btn btn--ghost btn--sm" id="openScreen" target="_blank" data-i18n="admin.screen">Ümumi ekranı aç</a>
+            </div>
+          </div>
+
+          <!-- iştirakçılar -->
+          <div class="card">
+            <div class="panel-title">
+              <h3 data-i18n="admin.participants">İştirakçılar</h3>
+              <span class="pill pill--neutral"><span class="dot"></span><span id="connSummary">0/5 online</span></span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th data-i18n="admin.seat">Nömrə</th>
+                    <th data-i18n="admin.name">Ad Soyad</th>
+                    <th data-i18n="admin.department">Departament</th>
+                    <th data-i18n="admin.position">Vəzifə</th>
+                    <th data-i18n="admin.connection">Bağlantı</th>
+                    <th data-i18n="admin.ready">Hazır</th>
+                    <th data-i18n="admin.actions">Əməliyyatlar</th>
+                  </tr>
+                </thead>
+                <tbody id="participantsBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- düzgün cavablar -->
+          <div class="card">
+            <div class="panel-title"><h3 data-i18n="admin.answers">Düzgün cavablar</h3><span class="pill pill--alert">HOST ONLY</span></div>
+            <div class="answer-grid" id="answersBox"></div>
+          </div>
+
+          <!-- test alətləri -->
+          <div class="card">
+            <div class="panel-title"><h3 data-i18n="admin.testTools">Test alətləri</h3></div>
+            <div class="admin-controls">
+              <button class="btn btn--ghost btn--sm" data-skip="m1" type="button">Missiya 1 → <span data-i18n="admin.skipMission">tamamla</span></button>
+              <button class="btn btn--ghost btn--sm" data-skip="m2" type="button">Missiya 2 → <span data-i18n="admin.skipMission">tamamla</span></button>
+              <button class="btn btn--ghost btn--sm" data-skip="m3" type="button">Missiya 3 → <span data-i18n="admin.skipMission">tamamla</span></button>
+            </div>
+          </div>
+
+          <!-- hadisələr -->
+          <div class="card">
+            <div class="panel-title"><h3 data-i18n="admin.events">Hadisələr jurnalı</h3><span class="tiny muted" id="eventCount"></span></div>
+            <div class="event-log" id="eventLog"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <span>© Azerconnect Group · Tam siqnal</span>
+    <span class="mono" id="serverInfo">—</span>
+  </footer>
+</div>
+
+<!-- redaktə modalı -->
+<div id="editModal" class="modal-backdrop hide">
+  <div class="modal">
+    <div class="panel-title"><h3 id="editTitle">İştirakçı</h3></div>
+    <div class="form-grid">
+      <div class="field"><label data-i18n="reg.firstName">Ad</label><input id="editFirst" /></div>
+      <div class="field"><label data-i18n="reg.lastName">Soyad</label><input id="editLast" /></div>
+    </div>
+    <div class="field"><label data-i18n="reg.department">Departament</label><input id="editDept" /></div>
+    <div class="field"><label data-i18n="reg.position">Vəzifə</label><input id="editPos" /></div>
+    <div class="row" style="justify-content:flex-end">
+      <button class="btn btn--ghost btn--sm" id="editCancel" type="button" data-i18n="common.cancel">Ləğv et</button>
+      <button class="btn btn--sm" id="editSave" type="button" data-i18n="common.save">Yadda saxla</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/i18n.js"></script>
+<script src="/js/audio.js"></script>
+<script src="/js/common.js"></script>
+<script src="/js/net.js"></script>
+<script>
+(function () {
+  const $ = App.$;
+  let selected = null;
+  let live = null;
+  let state = null;
+  let roomsCache = [];
+
+  function showLogin() {
+    $('#loginView').classList.remove('hide');
+    $('#panelView').classList.add('hide');
+    $('#logoutBtn').classList.add('hide');
+  }
+
+  function showPanel() {
+    $('#loginView').classList.add('hide');
+    $('#panelView').classList.remove('hide');
+    $('#logoutBtn').classList.remove('hide');
+    loadRooms();
+    const code = App.Params.get('room');
+    if (code) selectRoom(code.replace(/\D/g, ''));
+  }
+
+  async function login() {
+    const pw = $('#password').value;
+    try {
+      const res = await App.api('/api/admin/login', { method: 'POST', body: { password: pw }, admin: false });
+      App.Session.saveAdmin(res.token);
+      $('#loginErr').textContent = '';
+      showPanel();
+    } catch (e) {
+      $('#loginErr').textContent = e.message === 'WRONG_PASSWORD' ? I18N.t('admin.wrongPassword') : App.errText(e.message);
+      Sound.playForce('wrong');
+    }
+  }
+
+  $('#loginBtn').addEventListener('click', login);
+  $('#password').addEventListener('keydown', (e) => { if (e.key === 'Enter') login(); });
+  $('#logoutBtn').addEventListener('click', () => {
+    App.Session.clearAdmin();
+    if (live) live.stop();
+    location.reload();
+  });
+
+  async function loadRooms() {
+    try {
+      const res = await App.api('/api/admin/rooms');
+      roomsCache = res.rooms;
+      renderRooms();
+    } catch (e) {
+      if (e.status === 401) { App.Session.clearAdmin(); showLogin(); }
+    }
+  }
+
+  function statusLabel(s) {
+    const map = {
+      open: ['Otaq açıqdır', 'pill--neutral'],
+      countdown: ['Geri sayım', 'pill'],
+      running: ['Oyun gedir', 'pill--green'],
+      paused: ['Fasilə', 'pill--alert'],
+      finished: ['Tamamlandı', 'pill--green'],
+      time_over: ['Vaxt bitdi', 'pill--alert']
+    };
+    return map[s] || [s, 'pill--neutral'];
+  }
+
+  function renderRooms() {
+    const host = $('#roomList');
+    if (!roomsCache.length) {
+      host.innerHTML = '<div class="small muted">' + I18N.t('admin.noRooms') + '</div>';
+      return;
+    }
+    host.innerHTML = roomsCache.map((r) => {
+      const [label, cls] = statusLabel(r.status);
+      return '<div class="room-item ' + (r.code === selected ? 'is-active' : '') + '" data-code="' + r.code + '">' +
+        '<div class="row row--between"><span class="room-item__code">' + r.code + '</span>' +
+        '<span class="pill ' + cls + '">' + label + '</span></div>' +
+        '<div class="room-item__meta">' + r.teamName + ' · ' + r.joined + '/5 · ' + r.progress + '%</div></div>';
+    }).join('');
+    host.querySelectorAll('.room-item').forEach((item) => {
+      item.addEventListener('click', () => selectRoom(item.getAttribute('data-code')));
+    });
+  }
+
+  async function createRoom() {
+    const teamName = $('#newTeamName').value.trim();
+    const scenario = $('#newScenario').value;
+    try {
+      const res = await App.api('/api/admin/rooms', { method: 'POST', body: { teamName, scenario } });
+      $('#newTeamName').value = '';
+      await loadRooms();
+      selectRoom(res.room.code);
+      App.toast(I18N.t('admin.roomCreated') + ': ' + res.room.code, 'success');
+      Sound.playForce('notify');
+    } catch (e) {
+      App.toast(App.errText(e.message), 'error');
+    }
+  }
+  $('#createRoomBtn').addEventListener('click', createRoom);
+
+  function selectRoom(code) {
+    if (!code) return;
+    selected = code;
+    state = null;
+    renderRooms();
+    $('#noRoomCard').classList.add('hide');
+    $('#roomBody').classList.remove('hide');
+
+    const joinUrl = location.origin + '/register?room=' + code;
+    $('#aQr').src = '/api/qr?text=' + encodeURIComponent(joinUrl);
+    $('#aJoinUrl').textContent = joinUrl;
+    $('#aCode').textContent = code;
+    $('#openStats').href = '/stats?room=' + code;
+    $('#openScreen').href = '/screen?room=' + code;
+
+    if (live) live.stop();
+    live = new Live({
+      room: code,
+      role: 'admin',
+      onState: renderRoom,
+      onStatus: (st) => {
+        $('#serverInfo').textContent = st.toUpperCase();
+      }
+    }).start();
+  }
+
+  function renderRoom(s) {
+    const prev = state;
+    state = s;
+    const room = s.room;
+    $('#aTeam').textContent = room.teamName;
+    const [label] = statusLabel(room.status);
+    $('#aStatus').textContent = label;
+    $('#aScenario').textContent = room.scenarioName[I18N.getLang()] || room.scenarioName.az;
+    $('#aProgress').textContent = room.progress.percent + '%';
+    $('#aFill').style.width = room.progress.percent + '%';
+    $('#aJoined').textContent = room.joined + '/5';
+    $('#aTime').textContent = App.fmtClock(room.status === 'running' && room.endsAt ? room.endsAt - App.Clock.now() : room.remainingMs);
+    $('#connSummary').textContent = s.team.filter((p) => p.online).length + '/5 online';
+
+    $('#startBtn').disabled = room.status === 'running';
+    $('#pauseBtn').disabled = room.status !== 'running';
+    $('#resumeBtn').disabled = room.status !== 'paused';
+
+    // iştirakçılar
+    const body = $('#participantsBody');
+    body.innerHTML = s.admin.participants.map((p) => {
+      if (p.empty) {
+        return '<tr><td class="mono">' + String(p.seat).padStart(2, '0') + '</td>' +
+          '<td colspan="6" class="muted">' + I18N.t('common.waiting') + '</td></tr>';
+      }
+      return '<tr>' +
+        '<td class="mono">' + String(p.seat).padStart(2, '0') + '</td>' +
+        '<td>' + p.firstName + ' ' + p.lastName + '</td>' +
+        '<td class="small">' + p.department + '</td>' +
+        '<td class="small">' + p.position + '</td>' +
+        '<td>' + (p.online
+          ? '<span class="pill pill--green"><span class="dot"></span>online</span>'
+          : '<span class="pill pill--alert"><span class="dot dot--alert"></span>offline</span>') + '</td>' +
+        '<td>' + (p.ready ? '✓' : '—') + '</td>' +
+        '<td><div class="row" style="gap:6px">' +
+        '<button class="btn btn--ghost btn--sm" data-edit="' + p.seat + '">' + I18N.t('admin.edit') + '</button>' +
+        '<button class="btn btn--ghost btn--sm" data-rotate="' + p.seat + '">' + I18N.t('admin.reconnect') + '</button>' +
+        '<button class="btn btn--ghost btn--sm" data-remove="' + p.seat + '">' + I18N.t('admin.remove') + '</button>' +
+        '</div></td></tr>';
+    }).join('');
+
+    body.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => openEdit(Number(b.getAttribute('data-edit')))));
+    body.querySelectorAll('[data-rotate]').forEach((b) => b.addEventListener('click', async () => {
+      if (!confirm(I18N.t('admin.reconnect') + '?')) return;
+      try {
+        const res = await adminAction('rotateToken', { seat: Number(b.getAttribute('data-rotate')) });
+        if (res.error) { App.toast(App.errText(res.error), 'error'); return; }
+        const link = location.origin + res.url;
+        await App.copyText(link);
+        App.toast(I18N.t('admin.reconnectLink') + ': ' + link, 'success', 9000);
+      } catch (e) { App.toast(App.errText(e.message), 'error'); }
+    }));
+    body.querySelectorAll('[data-remove]').forEach((b) => b.addEventListener('click', async () => {
+      if (!confirm(I18N.t('admin.remove') + '?')) return;
+      try { await adminAction('removeParticipant', { seat: Number(b.getAttribute('data-remove')) }); }
+      catch (e) { App.toast(App.errText(e.message), 'error'); }
+    }));
+
+    // cavablar
+    const sol = s.admin.solutions;
+    $('#answersBox').innerHTML =
+      '<div class="answer-box"><b>' + I18N.t('admin.m1answer') + '</b>' +
+      '<div class="v">' + sol.m1Order.join(' → ') + '</div>' +
+      '<div class="v" style="margin-top:6px;color:#fff">' + sol.m1Code + '</div></div>' +
+      '<div class="answer-box"><b>' + I18N.t('admin.m2answer') + '</b>' +
+      [1,2,3,4,5].map((s2) => '<div class="small mono">P' + String(s2).padStart(2,'0') + ' → ' + sol.m2Keys[s2] + ' &nbsp;|&nbsp; module: ' + sol.m2OwnKey[s2] + '</div>').join('') + '</div>' +
+      '<div class="answer-box"><b>' + I18N.t('admin.m3answer') + '</b>' +
+      '<div class="v">' + sol.m3Route.join(' → ') + '</div>' +
+      '<div class="v" style="margin-top:6px;color:#fff">' + sol.finalCode + '</div></div>';
+
+    // jurnal
+    const log = s.admin.events.slice().reverse().slice(0, 60);
+    $('#eventCount').textContent = s.admin.events.length;
+    $('#eventLog').innerHTML = log.length ? log.map((e) => {
+      const time = new Date(e.t).toLocaleTimeString('az-AZ');
+      return '<div class="event-row"><b>' + time + '</b><span>' + e.type +
+        (e.seat ? ' · P' + String(e.seat).padStart(2, '0') : '') +
+        (e.meta ? ' <span class="muted">' + JSON.stringify(e.meta) + '</span>' : '') + '</span></div>';
+    }).join('') : '<div class="small muted">' + I18N.t('admin.logEmpty') + '</div>';
+
+    // səslər
+    if (prev) {
+      if (!prev.m1.solved && s.m1.solved) Sound.playForce('missionComplete');
+      if (!prev.m2.solved && s.m2.solved) Sound.playForce('missionComplete');
+      if (!prev.final.solved && s.final.solved) Sound.playForce('success');
+      if (prev.room.status !== s.room.status) Sound.playForce('notify');
+    }
+  }
+
+  async function adminAction(action, payload) {
+    return App.api('/api/admin/room', { method: 'POST', body: { code: selected, action, payload: payload || {} } });
+  }
+
+  $('#startBtn').addEventListener('click', () => adminAction('start').catch((e) => App.toast(App.errText(e.message), 'error')));
+  $('#pauseBtn').addEventListener('click', () => adminAction('pause').catch((e) => App.toast(App.errText(e.message), 'error')));
+  $('#resumeBtn').addEventListener('click', () => adminAction('resume').catch((e) => App.toast(App.errText(e.message), 'error')));
+  $('#extend5').addEventListener('click', () => adminAction('extend', { minutes: 5 }).then(() => App.toast('+5 ' + I18N.t('common.min'), 'success')).catch((e) => App.toast(App.errText(e.message), 'error')));
+  $('#extend10').addEventListener('click', () => adminAction('extend', { minutes: 10 }).then(() => App.toast('+10 ' + I18N.t('common.min'), 'success')).catch((e) => App.toast(App.errText(e.message), 'error')));
+  $('#endBtn').addEventListener('click', () => {
+    if (!confirm(I18N.t('admin.confirmEnd'))) return;
+    adminAction('end').catch((e) => App.toast(App.errText(e.message), 'error'));
+  });
+  $('#resetBtn').addEventListener('click', () => {
+    if (!confirm(I18N.t('admin.confirmReset'))) return;
+    adminAction('reset').then(() => App.toast('reset', 'success')).catch((e) => App.toast(App.errText(e.message), 'error'));
+  });
+  $('#deleteRoomBtn').addEventListener('click', async () => {
+    if (!confirm(I18N.t('admin.confirmDelete'))) return;
+    try {
+      await App.api('/api/admin/room?code=' + selected, { method: 'DELETE' });
+      if (live) live.stop();
+      selected = null; state = null;
+      $('#roomBody').classList.add('hide');
+      $('#noRoomCard').classList.remove('hide');
+      App.toast(I18N.t('admin.deleted'), 'success');
+      loadRooms();
+    } catch (e) { App.toast(App.errText(e.message), 'error'); }
+  });
+
+  document.querySelectorAll('[data-skip]').forEach((b) => b.addEventListener('click', () => {
+    adminAction('skipMission', { key: b.getAttribute('data-skip') }).catch((e) => App.toast(App.errText(e.message), 'error'));
+  }));
+
+  // redaktə
+  let editingSeat = null;
+  function openEdit(seat) {
+    const p = state.admin.participants.find((x) => x.seat === seat);
+    if (!p) return;
+    editingSeat = seat;
+    $('#editTitle').textContent = I18N.t('common.participant') + ' ' + String(seat).padStart(2, '0');
+    $('#editFirst').value = p.firstName;
+    $('#editLast').value = p.lastName;
+    $('#editDept').value = p.department;
+    $('#editPos').value = p.position;
+    $('#editModal').classList.remove('hide');
+  }
+  $('#editCancel').addEventListener('click', () => $('#editModal').classList.add('hide'));
+  $('#editSave').addEventListener('click', async () => {
+    try {
+      await adminAction('editParticipant', {
+        seat: editingSeat,
+        firstName: $('#editFirst').value,
+        lastName: $('#editLast').value,
+        department: $('#editDept').value,
+        position: $('#editPos').value
+      });
+      $('#editModal').classList.add('hide');
+      App.toast(I18N.t('common.save'), 'success');
+    } catch (e) { App.toast(App.errText(e.message), 'error'); }
+  });
+
+  setInterval(() => {
+    if (state && state.room.status === 'running' && state.room.endsAt) {
+      $('#aTime').textContent = App.fmtClock(Math.max(0, state.room.endsAt - App.Clock.now()));
+    }
+  }, 500);
+
+  setInterval(() => { if ($('#panelView').classList.contains('hide') === false) loadRooms(); }, 8000);
+
+  document.addEventListener('langchange', () => { if (state) renderRoom(state); renderRooms(); });
+
+  // başlanğıc
+  if (App.Session.admin()) showPanel();
+  else showLogin();
+  App.api('/api/health').then((h) => { $('#serverInfo').textContent = 'SERVER ONLINE · ' + h.rooms + ' rooms'; }).catch(() => {});
+})();
+</script>
+</body>
+</html>

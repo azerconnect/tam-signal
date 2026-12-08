@@ -1,0 +1,38 @@
+{
+  "name": "tam-siqnal",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Azerconnect Group · Tam siqnal — «Şəbəkə çöküb» real-time multiplayer rəqəmsal escape room",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/flow-test.mjs",
+    "test:ui": "node test/ui-test.mjs",
+    "test:responsive": "node test/responsive-test.mjs",
+    "test:reconnect": "node test/reconnect-test.mjs",
+    "test:all": "node test/flow-test.mjs && node test/ui-test.mjs && node test/responsive-test.mjs && node test/reconnect-test.mjs",
+    "test:proxy": "node test/proxy-test.mjs",
+    "deploy:pages": "bash scripts/deploy-cloudflare.sh",
+    "dev:workers": "wrangler dev -c wrangler.workers.toml --port 8787",
+    "deploy:workers": "bash scripts/deploy-workers.sh",
+    "test:ws": "node --experimental-websocket test/ws-test.mjs",
+    "test:workers-ui": "node test/workers-ui-test.mjs",
+    "dev:pages": "wrangler pages dev public --ip 0.0.0.0 --port 8788 --compatibility-date=2025-06-01 --binding API_ORIGIN=http://127.0.0.1:3000",
+    "preflight:pages": "bash scripts/preflight-pages.sh"
+  },
+  "keywords": [
+    "escape-room",
+    "multiplayer",
+    "azerconnect",
+    "gamification",
+    "telecom"
+  ],
+  "author": "Azerconnect Group · Tam siqnal",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.86.0"
+  }
+}

@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#001c36" />
+  <title>Qeydiyyat — Tam Siqnal</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2300315D'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%2300B6F9'/%3E%3C/svg%3E" />
+</head>
+<body>
+<div class="page">
+  <header class="topbar">
+    <div class="brand">
+      <div data-logo></div>
+      <div class="brand__project" data-i18n="brand.project">Tam siqnal</div>
+    </div>
+    <div class="topbar__right">
+      <a class="btn btn--ghost btn--sm" href="/" data-i18n="common.back">Geri</a>
+      <button class="icon-btn" data-sound-toggle type="button" aria-label="Səs">🔊</button>
+      <div class="lang-switch">
+        <button data-lang-btn="az" type="button">AZ</button>
+        <button data-lang-btn="en" type="button">EN</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap wrap--tight" style="padding-top:clamp(24px,5vw,54px)">
+    <div class="stack">
+      <div>
+        <div class="eyebrow">Azerconnect Group · Tam siqnal</div>
+        <h1 style="font-size:clamp(26px,5vw,40px)" data-i18n="reg.title">İştirakçı qeydiyyatı</h1>
+        <p class="muted" data-i18n="reg.lead">Missiyaya qoşulmaq üçün məlumatlarınızı doldurun.</p>
+      </div>
+
+      <div class="card card--glow">
+        <div id="sessionBox" class="notice notice--info hide" style="margin-bottom:16px"></div>
+
+        <form id="regForm" autocomplete="on" novalidate>
+          <div class="form-grid">
+            <div class="field">
+              <label for="firstName" data-i18n="reg.firstName">Ad</label>
+              <input id="firstName" name="firstName" type="text" autocomplete="given-name" required maxlength="40" data-i18n-placeholder="reg.firstName" placeholder="Ad" />
+            </div>
+            <div class="field">
+              <label for="lastName" data-i18n="reg.lastName">Soyad</label>
+              <input id="lastName" name="lastName" type="text" autocomplete="family-name" required maxlength="40" data-i18n-placeholder="reg.lastName" placeholder="Soyad" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="department" data-i18n="reg.department">Departament</label>
+            <input id="department" name="department" type="text" required maxlength="60" data-i18n-placeholder="reg.department" placeholder="Departament" />
+          </div>
+
+          <div class="field">
+            <label for="position" data-i18n="reg.position">Vəzifə</label>
+            <input id="position" name="position" type="text" required maxlength="60" data-i18n-placeholder="reg.position" placeholder="Vəzifə" />
+          </div>
+
+          <div class="field">
+            <label for="roomCode" data-i18n="reg.roomCode">Oyun otağının kodu</label>
+            <input id="roomCode" name="roomCode" class="code-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" required placeholder="000000" />
+            <div class="hint" id="roomHint" data-i18n="reg.roomCodeHint">6 rəqəmli kod — aparıcıdan və ya QR koddan</div>
+          </div>
+
+          <div class="notice" style="border-color:rgba(0,182,249,.35);background:rgba(0,182,249,.08);color:#b9e9ff">
+            <strong>🔒</strong>
+            <span data-i18n="reg.privacy">Məlumatlarınız yalnız bu oyun sessiyası çərçivəsində toplanır.</span>
+          </div>
+
+          <div class="stack" style="margin-top:18px">
+            <button class="btn btn--lg btn--block" id="startBtn" type="submit" disabled data-i18n="reg.start">BAŞLA</button>
+            <p class="small muted center" id="formHint" data-i18n="reg.fillAll">BAŞLA düyməsi bütün xanalar doldurulduqda aktivləşir.</p>
+          </div>
+        </form>
+      </div>
+
+      <div class="card card--flat" style="padding:16px 18px">
+        <div class="row small muted" style="gap:8px">
+          <span class="dot dot--off"></span>
+          <span>Sizə avtomatik iştirakçı nömrəsi veriləcək: 01–05</span>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <span>© Azerconnect Group · Tam siqnal</span>
+    <a href="/" data-i18n="common.back">Geri</a>
+  </footer>
+</div>
+
+<script src="/js/i18n.js"></script>
+<script src="/js/audio.js"></script>
+<script src="/js/common.js"></script>
+<script>
+(function () {
+  const form = document.getElementById('regForm');
+  const startBtn = document.getElementById('startBtn');
+  const formHint = document.getElementById('formHint');
+  const roomInput = document.getElementById('roomCode');
+  const roomHint = document.getElementById('roomHint');
+  const sessionBox = document.getElementById('sessionBox');
+  const fields = ['firstName', 'lastName', 'department', 'position', 'roomCode'];
+
+  const prefill = App.Params.get('room');
+  if (prefill) roomInput.value = prefill.replace(/\D/g, '').slice(0, 6);
+
+  // mövcud sessiya?
+  const existingRoom = prefill || null;
+  function checkExisting() {
+    try {
+      const rooms = Object.keys(localStorage).filter((k) => k.startsWith('ts_player_'));
+      for (const key of rooms) {
+        const room = key.replace('ts_player_', '');
+        const sess = App.Session.load(room);
+        if (sess && sess.token && (!existingRoom || existingRoom === room)) {
+          sessionBox.classList.remove('hide');
+          sessionBox.innerHTML = 'Bu brauzerdə artıq qeydiyyat var: <b>' + room + '</b> · İştirakçı ' +
+            String(sess.seat).padStart(2, '0') +
+            ' — <a href="/lobby?room=' + room + '">davam et</a> və ya yeni iştirakçı kimi qeydiyyatdan keç.';
+        }
+      }
+    } catch (e) {}
+  }
+  checkExisting();
+
+  function values() {
+    const v = {};
+    fields.forEach((f) => { v[f] = (document.getElementById(f).value || '').trim(); });
+    return v;
+  }
+  function allFilled() {
+    const v = values();
+    return fields.every((f) => v[f].length > 0) && v.roomCode.length === 6;
+  }
+  function updateBtn() {
+    startBtn.disabled = !allFilled();
+    formHint.textContent = allFilled() ? '' : I18N.t('reg.fillAll');
+  }
+  fields.forEach((f) => document.getElementById(f).addEventListener('input', updateBtn));
+  roomInput.addEventListener('input', () => {
+    roomInput.value = roomInput.value.replace(/\D/g, '').slice(0, 6);
+    updateBtn();
+    lookupRoom();
+  });
+  document.addEventListener('langchange', updateBtn);
+  updateBtn();
+
+  let lookupTimer = null;
+  let lastLookedUp = '';
+  async function lookupRoom() {
+    const code = roomInput.value.trim();
+    if (code.length !== 6) {
+      roomHint.textContent = I18N.t('reg.roomCodeHint');
+      roomHint.style.color = '';
+      return;
+    }
+    if (code === lastLookedUp) return;
+    lastLookedUp = code;
+    clearTimeout(lookupTimer);
+    lookupTimer = setTimeout(async () => {
+      try {
+        const res = await App.api('/api/room?code=' + code, { admin: false });
+        const r = res.room;
+        if (r.status !== 'open') {
+          roomHint.textContent = I18N.t('reg.alreadyStarted');
+          roomHint.style.color = '#ffb3b5';
+          return;
+        }
+        const left = 5 - r.joined;
+        roomHint.textContent = '✓ ' + I18N.t('reg.roomFound') + ' · ' + r.teamName + ' · ' + left + ' ' + I18N.t('reg.seatsLeft');
+        roomHint.style.color = '#8ee06a';
+        Sound.play('click');
+      } catch (err) {
+        roomHint.textContent = I18N.t('reg.roomNotFound');
+        roomHint.style.color = '#ffb3b5';
+      }
+    }, 320);
+  }
+  if (roomInput.value.length === 6) lookupRoom();
+
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    if (!allFilled()) return;
+    const v = values();
+    startBtn.disabled = true;
+    startBtn.textContent = I18N.t('reg.joining');
+    try {
+      const res = await App.api('/api/register', {
+        method: 'POST',
+        admin: false,
+        body: {
+          roomCode: v.roomCode,
+          firstName: v.firstName,
+          lastName: v.lastName,
+          department: v.department,
+          position: v.position
+        }
+      });
+      App.Session.save(res.room.code, { token: res.token, seat: res.seat, name: v.firstName + ' ' + v.lastName });
+      Sound.playForce('join');
+      App.toast(I18N.t('reg.roomFound') + ' · ' + I18N.t('common.participant') + ' ' + String(res.seat).padStart(2, '0'), 'success');
+      setTimeout(() => { location.href = '/lobby?room=' + res.room.code; }, 450);
+    } catch (err) {
+      startBtn.disabled = false;
+      startBtn.textContent = I18N.t('reg.start');
+      const code = err.message;
+      let msg = App.errText(code);
+      if (code === 'ROOM_FULL') msg = I18N.t('reg.full');
+      App.toast(msg, 'error', 6000);
+      Sound.playForce('wrong');
+      if (code === 'ROOM_FULL' || code === 'GAME_ALREADY_STARTED') {
+        roomHint.textContent = msg;
+        roomHint.style.color = '#ffb3b5';
+      }
+    }
+  });
+})();
+</script>
+</body>
+</html>

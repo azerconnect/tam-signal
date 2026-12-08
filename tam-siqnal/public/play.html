@@ -1,0 +1,1106 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#001c36" />
+  <title>Missiya — Tam Siqnal</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2300315D'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%2300B6F9'/%3E%3C/svg%3E" />
+  <style>
+    .stage-view { display: none; }
+    .stage-view.is-active { display: grid; gap: 16px; }
+    .lock-screen { display:grid; place-items:center; gap:10px; padding:clamp(30px,8vw,70px) 16px; text-align:center; }
+    .map-legend { display:flex; gap:14px; flex-wrap:wrap; font-size:11px; color:var(--neutral-500); letter-spacing:.06em; }
+    .order-list > * { min-width: 0; }
+    .digit-code { flex-wrap: nowrap; }
+    .wrap > * { min-width: 0; }
+    .route-chips { display:flex; gap:8px; flex-wrap:wrap; }
+    .route-chip { border:1px solid var(--line-strong); border-radius:10px; padding:7px 12px; font-family:var(--mono); background:rgba(0,182,249,.1); }
+    .route-chip.is-blocked { border-color:rgba(229,72,77,.6); background:rgba(229,72,77,.1); color:#ffb3b5; }
+    .map-node text { pointer-events:none; font-family: var(--mono); font-weight: 700; }
+    .final-wrap { display:grid; gap:18px; }
+    .final-grid { display:grid; gap:18px; grid-template-columns: 1.1fr .9fr; }
+    @media (max-width: 780px) { .final-grid { grid-template-columns: 1fr; } }
+    .signal-meter { display:flex; align-items:flex-end; gap:6px; height:70px; }
+    .signal-meter i { display:block; width:100%; background:rgba(0,182,249,.25); border-radius:3px; transition: background .4s, box-shadow .4s; }
+    .signal-meter i.on { background:linear-gradient(180deg,#9ef07a,var(--green)); box-shadow:0 0 14px rgba(89,174,56,.6); }
+    .signal-meter i.bad { background:linear-gradient(180deg,#ff8f92,var(--alert)); box-shadow:0 0 14px rgba(229,72,77,.5); }
+  </style>
+</head>
+<body>
+<div class="page">
+  <header class="topbar" style="gap:10px">
+    <div class="brand">
+      <div class="play-head__seat" id="seatBadge">İŞTİRAKÇI 00</div>
+      <div class="play-head__name" id="playerName">—</div>
+    </div>
+    <div class="topbar__right">
+      <div class="timer" id="timer"><span class="mono">45:00</span></div>
+      <div class="pill pill--neutral hide" id="pausedPill"><span class="dot dot--off"></span>PAUSE</div>
+      <button class="icon-btn" data-sound-toggle type="button" aria-label="Səs">🔊</button>
+      <div class="lang-switch">
+        <button data-lang-btn="az" type="button">AZ</button>
+        <button data-lang-btn="en" type="button">EN</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap" style="padding-top:clamp(14px,3vw,26px)">
+    <div class="play-shell">
+
+      <!-- şəbəkə bərpa göstəricisi -->
+      <section class="card card--flat" style="padding:16px 18px">
+        <div class="row row--between" style="margin-bottom:10px">
+          <div class="tiny muted" data-i18n="results.progress">Şəbəkənin bərpası</div>
+          <div class="mono" id="progressPct" style="font-size:15px;color:#fff">0%</div>
+        </div>
+        <div class="signal-bar">
+          <div class="signal-bar__track"><div class="signal-bar__fill" id="progressFill"></div></div>
+          <div class="signal-bar__legend">
+            <span>OFFLINE</span><span>33%</span><span>66%</span><span>ONLINE</span>
+          </div>
+        </div>
+        <div class="mission-track" id="missionTrack" style="margin-top:12px"></div>
+      </section>
+
+      <!-- 1. gözləmə -->
+      <section class="stage-view" id="stageWaiting">
+        <div class="card center stack" style="place-items:center">
+          <div class="spinner"></div>
+          <h2 data-i18n="lobby.title">Komanda gözləmə otağı</h2>
+          <p class="muted small" data-i18n="lobby.waitingNote">Bütün komanda üzvləri hazır olana qədər gözləyin.</p>
+          <a class="btn btn--ghost btn--sm" href="/lobby" id="backLobby" data-i18n="common.back">Geri</a>
+        </div>
+      </section>
+
+      <!-- 2. Missiya 1 -->
+      <section class="stage-view" id="stageM1">
+        <div class="mission-head">
+          <div class="mission-head__value"><span id="m1Value">01 · Mövqeyini bildir / Speak up</span></div>
+          <h1 data-i18n="mission.m1.name">İtirilmiş siqnal</h1>
+          <p class="mission-head__goal" data-i18n="mission.m1.goal"></p>
+          <div class="tiny muted"><span data-i18n="admin.recommended">Tövsiyə olunan müddət</span>: 10 <span data-i18n="common.min">dəq</span></div>
+        </div>
+
+        <div class="stack" style="gap:18px;grid-template-columns:1fr;display:grid">
+          <div class="secret-card" id="card1">
+            <div class="secret-card__label" data-i18n="m1.cardLabel">Məxfi ipucu kartı</div>
+            <div class="secret-card__locked" id="cardLocked">
+              <div class="lock-icon" id="cardLockIcon"></div>
+              <div class="small muted"><span data-i18n="m1.cardLocked">Kartın açılmasına</span>
+                <b class="mono" id="cardCountdown" style="color:#fff">3</b> <span data-i18n="common.sec">san</span></div>
+            </div>
+            <div id="cardOpen" class="hide">
+              <div class="row row--between">
+                <div class="secret-card__station" id="cardStation">STANSİYA A</div>
+                <span class="pill"><span class="dot"></span><span data-i18n="m1.cardReady">Kartınız açıldı</span></span>
+              </div>
+              <div class="secret-card__channels">
+                <div class="channel"><span data-i18n="m1.channelX">Kanal X</span><b id="cardX">0</b></div>
+                <div class="channel"><span data-i18n="m1.channelY">Kanal Y</span><b id="cardY">0</b></div>
+              </div>
+              <div class="secret-note"><b data-i18n="m1.secretInfo">Məxfi məlumat</b><div id="cardSecret">—</div></div>
+              <div class="secret-note secret-note--order"><b data-i18n="m1.orderHint">Ardıcıllıq ipucu</b><div id="cardOrder">—</div></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="panel-title">
+              <h3 data-i18n="m1.shareTitle">Məlumatımı paylaşdım</h3>
+              <span class="pill pill--neutral"><span id="confirmCount">0</span>/5</span>
+            </div>
+            <p class="small muted" data-i18n="m1.shareHint"></p>
+            <button class="btn btn--green btn--block" id="shareBtn" type="button" data-i18n="m1.shareTitle">Məlumatımı paylaşdım</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="panel-title">
+            <h3 data-i18n="m1.teamPanel">Komanda cavab paneli</h3>
+            <span class="pill pill--neutral" data-i18n="m1.dragHint">Sürüşdürərək sıralayın</span>
+          </div>
+          <p class="small muted" data-i18n="m1.teamPanelHint"></p>
+
+          <div class="row row--between" style="margin-top:12px">
+            <div class="tiny muted" data-i18n="m1.orderTitle">Stansiyaların ardıcıllığı</div>
+            <div class="tiny muted" data-i18n="m1.trustedChannel">Etibarlı kanal</div>
+          </div>
+          <div class="order-list" id="orderList" style="margin-top:8px"></div>
+
+          <div class="divider"></div>
+
+          <div class="center">
+            <div class="tiny muted" style="margin-bottom:8px" data-i18n="m1.codeTitle">Bərpa kodu</div>
+            <div class="digit-code" id="codeCells"></div>
+            <div class="row" style="justify-content:center;margin-top:16px;gap:10px">
+              <button class="btn" id="submitCode" type="button" data-i18n="m1.submit">Kodu göndər</button>
+              <span class="small muted"><span data-i18n="m1.attempts">Cəhd</span>: <b class="mono" id="m1Attempts">0</b></span>
+            </div>
+            <p class="small muted" id="m1WaitHint" style="margin-top:10px"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Missiya 2 -->
+      <section class="stage-view" id="stageM2">
+        <div class="mission-head">
+          <div class="mission-head__value">02 · Mənə güvən / Count on me</div>
+          <h1 data-i18n="mission.m2.name">Şəbəkənin yenidən qurulması</h1>
+          <p class="mission-head__goal" data-i18n="mission.m2.goal"></p>
+          <div class="tiny muted"><span data-i18n="admin.recommended">Tövsiyə olunan müddət</span>: 12 <span data-i18n="common.min">dəq</span></div>
+        </div>
+
+        <div class="m2-top" id="m2Top">
+          <div class="secret-card">
+            <div class="secret-card__label" data-i18n="m2.heldKey">Sizdə olan açar</div>
+            <div class="secret-card__station mono" id="heldKey" style="letter-spacing:.24em">0000</div>
+            <div class="secret-note"><span id="heldKeyNote">—</span></div>
+          </div>
+
+          <div class="card">
+            <div class="panel-title">
+              <h3 data-i18n="m2.myModule">Sizin modulunuz</h3>
+              <span class="pill pill--neutral" id="moduleBadge">M<span id="moduleNo">1</span></span>
+            </div>
+            <p class="small muted" id="moduleNote">—</p>
+            <div id="moduleLocked">
+              <div class="field" style="margin-top:10px">
+                <label data-i18n="m2.enterKey">Modulun açarını daxil edin</label>
+                <input id="moduleKey" class="code-input" type="text" inputmode="numeric" maxlength="4" placeholder="0000" />
+              </div>
+              <button class="btn btn--block" id="unlockBtn" type="button" data-i18n="m2.unlock">Modulu aç</button>
+            </div>
+            <div id="moduleUnlocked" class="hide stack">
+              <div class="pill pill--green"><span class="dot"></span><span data-i18n="m2.unlocked">Modul açıldı</span></div>
+              <div class="fragment" id="fragmentBox"></div>
+              <button class="btn btn--green btn--block" id="placeBtn" type="button" data-i18n="m2.place">Ortaq xəritəyə yerləşdir</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="panel-title">
+            <h3 data-i18n="m2.sharedMap">Ortaq şəbəkə xəritəsi</h3>
+            <span class="pill"><span class="dot"></span><span data-i18n="m2.mapProgress">Yerləşdirilmiş hissələr</span>: <b id="placedCount">0</b>/5</span>
+          </div>
+          <div class="map-board"><svg id="map2" viewBox="0 0 100 100" preserveAspectRatio="none"></svg></div>
+          <div class="modules-grid" id="modulesGrid" style="margin-top:14px"></div>
+        </div>
+      </section>
+
+      <!-- 4. Missiya 3 -->
+      <section class="stage-view" id="stageM3">
+        <div class="mission-head">
+          <div class="mission-head__value">03 · Məhdudiyyətləri mübahisələndir / Be disruptive</div>
+          <h1 data-i18n="mission.m3.name">Alternativ marşrut</h1>
+          <p class="mission-head__goal" data-i18n="mission.m3.goal"></p>
+          <div class="tiny muted"><span data-i18n="admin.recommended">Tövsiyə olunan müddət</span>: 13 <span data-i18n="common.min">dəq</span></div>
+        </div>
+
+        <div class="secret-card">
+          <div class="secret-card__label" data-i18n="m3.myInfo">Sizin məxfi məlumatınız</div>
+          <div class="secret-card__station" id="info3" style="font-size:20px;font-weight:600">—</div>
+        </div>
+
+        <div class="card">
+          <div class="panel-title">
+            <h3 data-i18n="m3.mapTitle">Şəbəkə xəritəsi</h3>
+            <span class="pill pill--alert"><span class="dot dot--alert"></span><span data-i18n="m3.standardRoute">Standart marşrut</span>: A→B→D→G→H</span>
+          </div>
+          <p class="small muted" data-i18n="m3.mapHint"></p>
+          <div class="map-board" style="margin-top:12px"><svg id="map3" viewBox="0 0 100 100" preserveAspectRatio="none"></svg></div>
+          <div class="map-legend" style="margin-top:10px">
+            <span>● <span data-i18n="m3.stationId">ID</span></span>
+            <span style="color:#8ee06a">● <span data-i18n="m3.yourRoute">Komandanın marşrutu</span></span>
+            <span style="color:#ffb3b5">● <span data-i18n="m3.standardRoute">Standart marşrut</span></span>
+          </div>
+
+          <div class="divider"></div>
+          <div class="row row--between">
+            <div class="tiny muted" data-i18n="m3.yourRoute">Komandanın marşrutu</div>
+            <button class="btn btn--ghost btn--sm" id="resetRoute" type="button" data-i18n="m3.reset">Marşrutu sıfırla</button>
+          </div>
+          <div class="route-chips" id="routeChips" style="margin-top:10px"></div>
+          <p class="small muted" id="m3Hint" style="margin-top:10px"></p>
+        </div>
+      </section>
+
+      <!-- 5. Final -->
+      <section class="stage-view" id="stageFinal">
+        <div class="mission-head">
+          <div class="mission-head__value">FINAL · <span data-i18n="final.title">Şəbəkənin bərpası</span></div>
+          <h1 data-i18n="final.title">Şəbəkənin bərpası</h1>
+          <p class="mission-head__goal" data-i18n="final.lead"></p>
+        </div>
+
+        <div class="card card--glow final-wrap">
+          <div class="final-grid">
+            <div class="stack">
+              <div class="offline-panel" id="statusPanel">
+                <div class="status-lamp"><span class="lamp is-on-red" id="lampRed"></span> OFFLINE</div>
+                <div class="status-lamp" style="justify-content:flex-end"><span class="lamp" id="lampGreen"></span> ONLINE</div>
+              </div>
+              <div>
+                <div class="tiny muted" style="margin-bottom:6px"><span data-i18n="final.signal">Siqnal səviyyəsi</span>: <b id="signalPct" class="mono">66%</b></div>
+                <div class="signal-meter" id="signalMeter"></div>
+              </div>
+              <div class="row row--between">
+                <div><div class="tiny muted" data-i18n="final.timeLeft">Qalan vaxt</div><div class="timer-huge mono" id="finalTimer" style="font-size:clamp(28px,7vw,46px)">--:--</div></div>
+                <div style="text-align:right"><div class="tiny muted" data-i18n="final.timeUsed">İstifadə olunan vaxt</div><div class="mono" id="finalUsed">--:--</div></div>
+              </div>
+            </div>
+
+            <div class="stack">
+              <div class="digit-code" id="finalCells"></div>
+              <div class="keypad" id="keypad"></div>
+              <button class="btn btn--green btn--block" id="finalSubmit" type="button" data-i18n="final.confirm">TƏSDİQLƏ</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. Uğur -->
+      <section class="stage-view" id="stageSuccess">
+        <div class="success-screen">
+          <div class="success-ring"><span style="font-size:44px;color:#9ef07a" data-icon="satellite"></span></div>
+          <h1 data-i18n="success.restored">ŞƏBƏKƏ BƏRPA OLUNDU</h1>
+          <div class="big mono">TAM SİQNAL</div>
+          <p class="muted" data-i18n="success.completed">Missiya uğurla tamamlandı!</p>
+          <div class="values" data-values="compact" style="margin-top:22px;width:100%;max-width:1000px"></div>
+          <div class="row" style="justify-content:center;margin-top:22px">
+            <a class="btn" id="toResults" data-i18n="success.toResults">Nəticələrə bax</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. Vaxt bitdi -->
+      <section class="stage-view" id="stageTimeOver">
+        <div class="success-screen">
+          <div class="success-ring" style="border-color:rgba(229,72,77,.5)"><span style="font-size:44px;color:#ff9a9d" data-icon="clock"></span></div>
+          <h1 style="background:linear-gradient(180deg,#fff,#ff9a9d);-webkit-background-clip:text;background-clip:text;color:transparent" data-i18n="timeover.title">Vaxt bitdi</h1>
+          <p class="muted" data-i18n="timeover.text"></p>
+          <a class="btn btn--ghost" id="toResults2" data-i18n="success.toResults">Nəticələrə bax</a>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <div id="overlayCountdown" class="overlay hide">
+    <div><div class="eyebrow" data-i18n="lobby.startingIn">Oyun başlayır</div><div class="countdown-num" id="cdNum">5</div></div>
+  </div>
+
+  <div id="overlayCrash" class="overlay hide">
+    <div>
+      <div class="crash-title glitch">NETWORK FAILURE</div>
+      <p style="font-size:clamp(14px,2vw,20px);color:#ffb3b5;letter-spacing:.2em">SIGNAL LOST · ŞƏBƏKƏ ÇÖKDÜ</p>
+      <div class="mono" style="margin-top:18px;color:var(--neutral-500);font-size:12px" id="crashLog"></div>
+    </div>
+  </div>
+
+  <div id="overlayTransition" class="overlay hide">
+    <div>
+      <div class="success-ring" style="margin:0 auto 18px"><span style="font-size:42px;color:#9ef07a" id="transIcon"></span></div>
+      <h2 id="transTitle">—</h2>
+      <p class="muted" id="transText">—</p>
+    </div>
+  </div>
+
+  <div id="overlayPause" class="overlay hide">
+    <div>
+      <div class="eyebrow" data-i18n="admin.pause">Fasilə</div>
+      <h1>PAUSE</h1>
+      <p class="muted" data-i18n="common.reconnecting">Aparıcı oyunu davam etdirəcək…</p>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <span>© Azerconnect Group · Tam siqnal</span>
+    <span class="mono" id="connText">—</span>
+  </footer>
+</div>
+
+<script src="/js/i18n.js"></script>
+<script src="/js/audio.js"></script>
+<script src="/js/common.js"></script>
+<script src="/js/net.js"></script>
+<script>
+(function () {
+  const room = (App.Params.get('room') || '').replace(/\D/g, '');
+  if (!room) { location.href = '/register'; return; }
+  const session = App.Session.load(room);
+  if (!session || !session.token) { location.href = '/register?room=' + room; return; }
+
+  const SEATS = [1, 2, 3, 4, 5];
+  const state = { data: null, stage: null, m1Order: [], m1Channels: {}, finalCode: '', route: [] };
+  let crashShown = false;
+  let lastCountdown = null;
+  let lastWarnBucket = '';
+
+  const NODES = {
+    A: { id: 4, x: 50, y: 10 }, B: { id: 7, x: 20, y: 28 }, C: { id: 8, x: 80, y: 28 },
+    D: { id: 3, x: 14, y: 53 }, E: { id: 2, x: 86, y: 53 }, F: { id: 1, x: 32, y: 79 },
+    G: { id: 6, x: 68, y: 79 }, H: { id: 5, x: 50, y: 95 }
+  };
+  const EDGES = [['A','B'],['A','C'],['B','D'],['B','E'],['C','D'],['C','E'],['D','F'],['D','G'],['E','F'],['E','G'],['F','H'],['G','H']];
+  const STANDARD = ['A','B','D','G','H'];
+  const FRAGMENT_EDGES = {
+    1: [['A','B'],['A','C']],
+    2: [['B','D'],['B','E'],['C','D'],['C','E']],
+    3: [['D','F'],['D','G'],['E','F'],['E','G']],
+    4: [['F','H'],['G','H']]
+  };
+  const FRAGMENT_NODES = { 1: ['A'], 2: ['B','C'], 3: ['D','E'], 4: ['F','G'], 5: ['A','B','C','D','E','F','G','H'] };
+
+  /* ---------- DOM ---------- */
+  const $ = App.$;
+  const seatBadge = $('#seatBadge'), playerName = $('#playerName'), timerEl = $('#timer');
+  const progressFill = $('#progressFill'), progressPct = $('#progressPct'), missionTrack = $('#missionTrack');
+  const overlayCountdown = $('#overlayCountdown'), cdNum = $('#cdNum');
+  const overlayCrash = $('#overlayCrash'), crashLog = $('#crashLog');
+  const overlayTransition = $('#overlayTransition');
+  const overlayPause = $('#overlayPause');
+  const connText = $('#connText');
+
+  App.$$('[data-icon]').forEach((el) => { el.innerHTML = App.icon(el.getAttribute('data-icon')); });
+  $('#cardLockIcon').innerHTML = App.icon('lock');
+  seatBadge.textContent = I18N.t('common.participant') + ' ' + String(session.seat).padStart(2, '0');
+  playerName.textContent = session.name || '';
+  $('#toResults').href = '/results?room=' + room;
+  $('#toResults2').href = '/results?room=' + room;
+  $('#backLobby').href = '/lobby?room=' + room;
+
+  /* ---------- ümumi ---------- */
+  const STAGE_IDS = {
+    waiting: 'stageWaiting', m1: 'stageM1', m2: 'stageM2', m3: 'stageM3',
+    final: 'stageFinal', success: 'stageSuccess', timeover: 'stageTimeOver'
+  };
+
+  function showStage(name) {
+    if (state.stage === name) return;
+    state.stage = name;
+    Object.keys(STAGE_IDS).forEach((s) => {
+      const el = document.getElementById(STAGE_IDS[s]);
+      if (el) el.classList.toggle('is-active', s === name);
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function renderMissionTrack(s) {
+    const items = [
+      { key: 'm1', num: '01', name: I18N.t('mission.m1.name'), done: s.room.progress.m1, active: !s.room.progress.m1 },
+      { key: 'm2', num: '02', name: I18N.t('mission.m2.name'), done: s.room.progress.m2, active: s.room.progress.m1 && !s.room.progress.m2 },
+      { key: 'm3', num: '03', name: I18N.t('mission.m3.name'), done: s.room.progress.m3, active: s.room.progress.m2 && !s.room.progress.m3 }
+    ];
+    missionTrack.innerHTML = items.map((i) =>
+      '<div class="mission-chip ' + (i.done ? 'is-done' : '') + ' ' + (i.active ? 'is-active' : '') + '">' +
+      '<b>' + i.num + '<span class="m-chip-name"> · ' + i.name + '</span></b>' +
+      '<span class="tiny muted">' + (i.done ? I18N.t('stats.completed') : i.active ? I18N.t('admin.live') : I18N.t('common.waiting')) + '</span></div>'
+    ).join('');
+  }
+
+  function renderProgress(s) {
+    const pct = s.room.progress.percent;
+    progressFill.style.width = pct + '%';
+    progressPct.textContent = pct + '%';
+    if (s.final.solved) { progressFill.style.background = 'linear-gradient(90deg,var(--green-dark),var(--green) 60%,#c8ff9e)'; }
+    renderMissionTrack(s);
+  }
+
+  function renderTimer(s) {
+    let ms = s.room.remainingMs;
+    if (s.room.status === 'paused' && s.room.pausedAt && s.room.endsAt) {
+      ms = Math.max(0, s.room.endsAt - s.room.pausedAt);
+    } else if (s.room.status === 'running') {
+      ms = Math.max(0, s.room.endsAt - App.Clock.now());
+    }
+    const txt = App.fmtClock(ms);
+    timerEl.querySelector('span').textContent = txt;
+    timerEl.classList.toggle('is-warn', ms < 300000 && ms >= 60000 && s.room.status === 'running');
+    timerEl.classList.toggle('is-critical', ms < 60000 && s.room.status === 'running');
+    timerEl.classList.toggle('is-paused', s.room.status === 'paused');
+    $('#pausedPill').classList.toggle('hide', s.room.status !== 'paused');
+    $('#finalTimer').textContent = txt;
+
+    if (s.room.status === 'running') {
+      if (ms <= 60000 && ms > 0) {
+        const sec = Math.ceil(ms / 1000);
+        if (lastWarnBucket !== 'tick' + sec) {
+          lastWarnBucket = 'tick' + sec;
+          if (sec % 5 === 0 || sec <= 10) Sound.play('tick60');
+        }
+      } else if (ms <= 300000 && ms > 240000) {
+        if (lastWarnBucket !== 'warn5') { lastWarnBucket = 'warn5'; Sound.play('warn5'); }
+      }
+    }
+  }
+
+  /* ---------- Missiya 1 ---------- */
+  function renderM1(s) {
+    const priv = s.private || {};
+    const card = priv.card1;
+    const locked = $('#cardLocked'), open = $('#cardOpen');
+    if (card) {
+      locked.classList.add('hide');
+      open.classList.remove('hide');
+      $('#cardStation').textContent = 'STANSİYA ' + card.station;
+      $('#cardX').textContent = card.x;
+      $('#cardY').textContent = card.y;
+      $('#cardSecret').textContent = card.secret[I18N.getLang()] || card.secret.az;
+      $('#cardOrder').textContent = card.orderHint[I18N.getLang()] || card.orderHint.az;
+    } else {
+      locked.classList.remove('hide');
+      open.classList.add('hide');
+      const revealAt = priv.revealAt;
+      const updateCd = () => {
+        const left = revealAt ? Math.max(0, Math.ceil((revealAt - App.Clock.now()) / 1000)) : 3;
+        $('#cardCountdown').textContent = left;
+        if (left <= 0) {
+          // kart vaxtı çatdı — serverdən təzə vəziyyət al
+          clearInterval(state.cardTimer);
+          if (!state.cardRefresh) {
+            state.cardRefresh = setInterval(() => {
+              if (state.data && state.data.private && state.data.private.card1) {
+                clearInterval(state.cardRefresh);
+                state.cardRefresh = null;
+                return;
+              }
+              refresh();
+            }, 1200);
+          }
+        }
+      };
+      updateCd();
+      clearInterval(state.cardTimer);
+      state.cardTimer = setInterval(updateCd, 250);
+    }
+
+    // paylaşım təsdiqi
+    const me = s.me;
+    const shareBtn = $('#shareBtn');
+    shareBtn.disabled = !!me.shareConfirmed;
+    shareBtn.classList.toggle('btn--green', !me.shareConfirmed);
+    shareBtn.classList.toggle('btn--ghost', !!me.shareConfirmed);
+    shareBtn.textContent = me.shareConfirmed ? '✓ ' + I18N.t('m1.shareDone') : I18N.t('m1.shareTitle');
+    $('#confirmCount').textContent = s.m1.confirmed;
+
+    // sıralama
+    if (JSON.stringify(state.m1Order) !== JSON.stringify(s.m1.order)) {
+      state.m1Order = s.m1.order.slice();
+      state.m1Channels = Object.assign({}, s.m1.channels);
+      renderOrderList(s);
+    } else if (JSON.stringify(state.m1Channels) !== JSON.stringify(s.m1.channels)) {
+      state.m1Channels = Object.assign({}, s.m1.channels);
+      renderOrderList(s);
+    } else if (!state.orderRendered) {
+      renderOrderList(s);
+    }
+
+    $('#m1Attempts').textContent = s.m1.attempts;
+    $('#m1WaitHint').textContent = s.m1.confirmed < 5 ? I18N.t('m1.waitOthers') + ' (' + s.m1.confirmed + '/5)' : '';
+    $('#submitCode').disabled = s.m1.confirmed < 5;
+
+    // value başlığı
+    $('#m1Value').textContent = '01 · ' + (I18N.getLang() === 'az' ? 'Mövqeyini bildir' : 'Speak up');
+  }
+
+  function renderOrderList(s) {
+    const host = $('#orderList');
+    host.innerHTML = '';
+    const lang = I18N.getLang();
+    state.m1Order.forEach((station, idx) => {
+      const ch = state.m1Channels[station] || 'X';
+      const item = document.createElement('div');
+      item.className = 'order-item';
+      item.draggable = true;
+      item.dataset.station = station;
+      item.dataset.idx = idx;
+      const vals = { A: [7, 4], B: [9, 2], C: [6, 1], D: [5, 8], E: [0, 3] }[station];
+      item.innerHTML =
+        '<span class="order-item__idx">' + (idx + 1) + '</span>' +
+        '<span class="order-item__grip">' + App.icon('grip') + '</span>' +
+        '<span class="order-item__name">STANSİYA ' + station + '</span>' +
+        '<span class="channel-toggle">' +
+        '<button type="button" data-set-ch="X" class="' + (ch === 'X' ? 'is-active' : '') + '">X · ' + vals[0] + '</button>' +
+        '<button type="button" data-set-ch="Y" class="' + (ch === 'Y' ? 'is-active' : '') + '">Y · ' + vals[1] + '</button></span>' +
+        '<span class="order-item__arrows">' +
+        '<button type="button" class="icon-btn" data-move="-1" aria-label="up">' + App.icon('up') + '</button>' +
+        '<button type="button" class="icon-btn" data-move="1" aria-label="down">' + App.icon('down') + '</button></span>';
+
+      item.querySelectorAll('[data-set-ch]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const channel = btn.getAttribute('data-set-ch');
+          Sound.play('click');
+          live.action('m1.channel', { station, channel }).catch((err) => App.toast(App.errText(err.message), 'error'));
+        });
+      });
+      item.querySelectorAll('[data-move]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const dir = Number(btn.getAttribute('data-move'));
+          const arr = state.m1Order.slice();
+          const to = idx + dir;
+          if (to < 0 || to >= arr.length) return;
+          const tmp = arr[idx]; arr[idx] = arr[to]; arr[to] = tmp;
+          Sound.play('click');
+          live.action('m1.order', { order: arr }).catch((err) => App.toast(App.errText(err.message), 'error'));
+        });
+      });
+
+      item.addEventListener('dragstart', (e) => {
+        item.classList.add('is-dragging');
+        e.dataTransfer.setData('text/plain', String(idx));
+        e.dataTransfer.effectAllowed = 'move';
+      });
+      item.addEventListener('dragend', () => item.classList.remove('is-dragging'));
+      item.addEventListener('dragover', (e) => { e.preventDefault(); item.classList.add('is-over'); });
+      item.addEventListener('dragleave', () => item.classList.remove('is-over'));
+      item.addEventListener('drop', (e) => {
+        e.preventDefault();
+        item.classList.remove('is-over');
+        const from = Number(e.dataTransfer.getData('text/plain'));
+        if (Number.isNaN(from) || from === idx) return;
+        const arr = state.m1Order.slice();
+        const [moved] = arr.splice(from, 1);
+        arr.splice(idx, 0, moved);
+        Sound.play('click');
+        live.action('m1.order', { order: arr }).catch((err) => App.toast(App.errText(err.message), 'error'));
+      });
+
+      host.appendChild(item);
+    });
+    state.orderRendered = true;
+    renderCodePreview();
+  }
+
+  function currentCode() {
+    return state.m1Order.map((st) => {
+      const station = state.data && state.data.m1 ? null : null;
+      const ch = state.m1Channels[st];
+      const NODE = { A: [7, 4], B: [9, 2], C: [6, 1], D: [5, 8], E: [0, 3] }[st];
+      return ch === 'Y' ? NODE[1] : NODE[0];
+    }).join('');
+  }
+
+  function renderCodePreview() {
+    const code = currentCode();
+    const host = $('#codeCells');
+    host.innerHTML = '';
+    for (let i = 0; i < 5; i++) {
+      const d = code[i];
+      const cell = document.createElement('div');
+      cell.className = 'digit-code__cell ' + (d != null ? 'is-filled' : 'is-empty');
+      cell.textContent = d != null ? d : '·';
+      host.appendChild(cell);
+    }
+  }
+
+  /* ---------- Missiya 2 ---------- */
+  function renderM2(s) {
+    const priv = s.private || {};
+    const held = priv.heldKey || {};
+    $('#heldKey').textContent = held.key || '----';
+    $('#heldKeyNote').textContent = I18N.t('m2.heldKeyNote', { seat: held.forSeat });
+    $('#moduleNo').textContent = s.me.seat;
+    $('#moduleNote').textContent = I18N.t('m2.moduleNote', { seat: s.me.seat });
+
+    const unlockedBox = $('#moduleUnlocked'), lockedBox = $('#moduleLocked');
+    unlockedBox.classList.toggle('hide', !s.me.unlocked);
+    lockedBox.classList.toggle('hide', !!s.me.unlocked);
+
+    if (s.me.unlocked && priv.fragment2) {
+      const frag = priv.fragment2;
+      const lines = (frag.lines[I18N.getLang()] || frag.lines.az);
+      $('#fragmentBox').innerHTML = '<h4>' + (frag.title[I18N.getLang()] || frag.title.az) + '</h4><ul>' +
+        lines.map((l) => '<li>' + l + '</li>').join('') + '</ul>';
+      const placeBtn = $('#placeBtn');
+      placeBtn.disabled = !!s.me.placed;
+      placeBtn.textContent = s.me.placed ? '✓ ' + I18N.t('m2.placed') : I18N.t('m2.place');
+      placeBtn.classList.toggle('btn--green', !s.me.placed);
+      placeBtn.classList.toggle('btn--ghost', !!s.me.placed);
+    }
+
+    const placedSeats = s.team.filter((p) => p.placed).map((p) => p.seat);
+    $('#placedCount').textContent = s.m2.placed;
+    drawMap2(placedSeats);
+
+    const grid = $('#modulesGrid');
+    grid.innerHTML = s.team.map((p) => {
+      const cls = p.placed ? 'is-placed' : p.unlocked ? 'is-unlocked' : '';
+      return '<div class="module-card ' + cls + '">' +
+        '<div class="row row--between"><b>' + I18N.t('common.participant') + ' ' + String(p.seat).padStart(2, '0') + '</b>' +
+        '<span class="dot ' + (p.online ? '' : 'dot--off') + '"></span></div>' +
+        '<div class="small">' + (p.empty ? I18N.t('common.waiting') : p.fullName) + '</div>' +
+        '<div class="tiny ' + (p.placed ? '' : 'muted') + '" style="color:' + (p.placed ? '#8ee06a' : p.unlocked ? '#7fd8ff' : 'inherit') + '">' +
+        (p.placed ? '✓ ' + I18N.t('m2.placed') : p.unlocked ? I18N.t('m2.unlocked') : App.icon('lock') + ' ' + I18N.t('mission.lockedSound')) +
+        '</div></div>';
+    }).join('');
+  }
+
+  function drawMap2(placedSeats) {
+    const visibleEdges = [];
+    const visibleNodes = new Set();
+    placedSeats.forEach((seat) => {
+      const edges = FRAGMENT_EDGES[seat] || [];
+      edges.forEach((e) => visibleEdges.push(e));
+      (FRAGMENT_NODES[seat] || []).forEach((n) => visibleNodes.add(n));
+    });
+    drawMap($('#map2'), {
+      nodes: visibleNodes,
+      edges: visibleEdges,
+      showIds: placedSeats.includes(5),
+      route: [],
+      standard: [],
+      clickable: false
+    });
+  }
+
+  /* ---------- Missiya 3 ---------- */
+  function renderM3(s) {
+    const info = (s.private && s.private.info3) || null;
+    $('#info3').textContent = info ? (info[I18N.getLang()] || info.az) : '—';
+    state.route = s.m3.route.slice();
+    drawMap($('#map3'), {
+      nodes: new Set(Object.keys(NODES)),
+      edges: EDGES,
+      showIds: true,
+      route: state.route,
+      standard: STANDARD,
+      clickable: !s.m3.solved
+    });
+    const chips = $('#routeChips');
+    chips.innerHTML = state.route.length
+      ? state.route.map((st, i) => '<span class="route-chip">' + (i + 1) + ' · ' + st + ' <b class="muted">(' + NODES[st].id + ')</b></span>').join('')
+      : '<span class="small muted">— ' + I18N.t('common.waiting') + ' —</span>';
+    $('#m3Hint').textContent = state.route.length === 5
+      ? I18N.t('m3.routeComplete')
+      : state.route.length
+        ? state.route.length + ' / 5 ' + I18N.t('m3.step')
+        : '';
+    $('#resetRoute').disabled = s.m3.solved;
+  }
+
+  function drawMap(svg, opts) {
+    if (!svg) return;
+    const NS = 'http://www.w3.org/2000/svg';
+    let html = '';
+    const routePairs = [];
+    for (let i = 0; i < (opts.route || []).length - 1; i++) routePairs.push([opts.route[i], opts.route[i + 1]]);
+    const stdPairs = [];
+    for (let i = 0; i < (opts.standard || []).length - 1; i++) stdPairs.push([opts.standard[i], opts.standard[i + 1]]);
+    const isRouteEdge = (a, b) => routePairs.some((p) => (p[0] === a && p[1] === b) || (p[0] === b && p[1] === a));
+    const isStd = (a, b) => stdPairs.some((p) => (p[0] === a && p[1] === b) || (p[0] === b && p[1] === a));
+
+    (opts.edges || []).forEach(([a, b]) => {
+      const na = NODES[a], nb = NODES[b];
+      if (!na || !nb) return;
+      const onRoute = isRouteEdge(a, b);
+      const std = isStd(a, b) && !onRoute;
+      const color = onRoute ? '#59ae38' : std ? 'rgba(229,72,77,.55)' : 'rgba(0,182,249,.28)';
+      const dash = std ? '2.4 2' : '';
+      html += '<line x1="' + na.x + '" y1="' + na.y + '" x2="' + nb.x + '" y2="' + nb.y +
+        '" stroke="' + color + '" stroke-width="' + (onRoute ? 0.9 : 0.55) + '"' +
+        (dash ? ' stroke-dasharray="' + dash + '"' : '') + ' />';
+    });
+
+    Object.keys(NODES).forEach((key) => {
+      const n = NODES[key];
+      const visible = opts.nodes.has(key);
+      if (!visible) {
+        html += '<circle cx="' + n.x + '" cy="' + n.y + '" r="1.1" fill="rgba(184,201,216,.16)" />';
+        return;
+      }
+      const inRoute = (opts.route || []).includes(key);
+      const isStdNode = (opts.standard || []).includes(key) && !inRoute;
+      const fill = inRoute ? '#59ae38' : isStdNode ? 'rgba(229,72,77,.7)' : '#00b6f9';
+      html += '<g class="map-node" data-node="' + key + '" style="' + (opts.clickable ? 'cursor:pointer' : 'cursor:default') + '">' +
+        '<circle cx="' + n.x + '" cy="' + n.y + '" r="3.1" fill="' + fill + '" stroke="rgba(255,255,255,.35)" stroke-width="0.4" />' +
+        '<text x="' + n.x + '" y="' + n.y + '" font-size="2.9" fill="#00131f" text-anchor="middle" dominant-baseline="central" font-weight="700">' + key + '</text>' +
+        (opts.showIds ? '<text x="' + n.x + '" y="' + (n.y + 6.4) + '" font-size="2.4" fill="#8fb6cc" text-anchor="middle">ID ' + n.id + '</text>' : '') +
+        '</g>';
+    });
+
+    svg.innerHTML = html;
+    if (opts.clickable) {
+      svg.querySelectorAll('.map-node').forEach((g) => {
+        g.addEventListener('click', () => onNodeClick(g.getAttribute('data-node')));
+      });
+    }
+  }
+
+  function onNodeClick(node) {
+    const s = state.data;
+    if (!s || s.m3.solved) return;
+    const route = state.route.slice();
+    if (route.includes(node)) {
+      App.toast(I18N.t('err.DUPLICATE_STATION'), 'error');
+      Sound.play('wrong');
+      return;
+    }
+    if (route.length) {
+      const last = route[route.length - 1];
+      const connected = EDGES.some((e) => (e[0] === last && e[1] === node) || (e[1] === last && e[0] === node));
+      if (!connected) {
+        App.toast(I18N.t('m3.notConnected', { a: last, b: node }), 'error');
+        Sound.play('wrong');
+        return;
+      }
+    } else if (node !== 'A') {
+      // marşrut A-dan başlamalıdır (iştirakçı 04-ün məlumatı)
+      App.toast(I18N.t('m3.hintStart'), 'error');
+      Sound.play('wrong');
+      return;
+    }
+    route.push(node);
+    state.route = route;
+    Sound.play('key');
+    live.action('m3.route', { route }).then((res) => {
+      if (res.error) {
+        Sound.play('wrong');
+        App.toast(App.errText(res.error), 'error', 5000);
+        state.route = [];
+        if (state.data) renderM3(state.data);
+      }
+    }).catch((err) => App.toast(App.errText(err.message), 'error'));
+    if (state.data) renderM3(state.data);
+  }
+
+  /* ---------- Final ---------- */
+  function renderFinal(s) {
+    const host = $('#finalCells');
+    host.innerHTML = '';
+    for (let i = 0; i < 5; i++) {
+      const d = state.finalCode[i];
+      const cell = document.createElement('div');
+      cell.className = 'digit-code__cell ' + (d != null ? 'is-filled' : 'is-empty');
+      cell.textContent = d != null ? d : '·';
+      host.appendChild(cell);
+    }
+    const meter = $('#signalMeter');
+    if (!meter.dataset.built) {
+      meter.innerHTML = Array.from({ length: 12 }).map((_, i) =>
+        '<i style="height:' + (18 + i * 6.5) + '%"></i>').join('');
+      meter.dataset.built = '1';
+    }
+    const solved = s.final.solved;
+    const bars = meter.querySelectorAll('i');
+    bars.forEach((b, i) => {
+      b.classList.toggle('on', solved);
+      b.classList.toggle('bad', !solved && i % 3 === 0);
+    });
+    $('#signalPct').textContent = solved ? '100%' : '66%';
+    $('#lampRed').className = 'lamp' + (solved ? '' : ' is-on-red');
+    $('#lampGreen').className = 'lamp' + (solved ? ' is-on-green' : '');
+    $('#statusPanel').classList.toggle('is-online', solved);
+    $('#finalUsed').textContent = s.room.startAt ? App.fmtClock(App.Clock.now() - s.room.startAt) : '--:--';
+  }
+
+  function buildKeypad() {
+    const host = $('#keypad');
+    if (host.dataset.built) return;
+    host.dataset.built = '1';
+    ['1','2','3','4','5','6','7','8','9'].forEach((d) => {
+      host.appendChild(App.el('button', { type: 'button', text: d, onclick: () => pushDigit(d) }));
+    });
+    host.appendChild(App.el('button', { type: 'button', class: 'is-fn', text: 'C', onclick: () => { state.finalCode = ''; Sound.play('click'); renderFinal(state.data); } }));
+    host.appendChild(App.el('button', { type: 'button', text: '0', onclick: () => pushDigit('0') }));
+    host.appendChild(App.el('button', { type: 'button', class: 'is-fn', html: App.icon('back'), onclick: () => { state.finalCode = state.finalCode.slice(0, -1); Sound.play('key'); renderFinal(state.data); } }));
+  }
+
+  function pushDigit(d) {
+    const s = state.data;
+    if (!s || s.final.solved) return;
+    if (state.finalCode.length >= 5) return;
+    state.finalCode += d;
+    Sound.play('key');
+    renderFinal(s);
+    if (state.finalCode.length === 5) setTimeout(() => submitFinal(), 260);
+  }
+
+  async function submitFinal() {
+    const s = state.data;
+    if (!s || s.final.solved) return;
+    if (state.finalCode.length !== 5) {
+      App.toast(I18N.t('err.BAD_CODE'), 'error');
+      return;
+    }
+    try {
+      const res = await live.action('final.submit', { code: state.finalCode });
+      if (res.error) {
+        Sound.play('wrong');
+        App.toast(App.errText(res.error), 'error');
+        state.finalCode = '';
+        const cells = $('#finalCells');
+        cells.classList.add('is-error');
+        cells.querySelectorAll('.digit-code__cell').forEach((c) => c.classList.add('is-error'));
+        setTimeout(() => { cells.querySelectorAll('.digit-code__cell').forEach((c) => c.classList.remove('is-error')); }, 500);
+        renderFinal(state.data);
+      }
+    } catch (err) {
+      App.toast(App.errText(err.message), 'error');
+    }
+  }
+
+  /* ---------- uğur animasiyası ---------- */
+  function runSuccessAnimation() {
+    Sound.playForce('success');
+    setTimeout(() => Sound.playForce('restore'), 900);
+    const bars = document.querySelectorAll('#signalMeter i');
+    bars.forEach((b, i) => setTimeout(() => b.classList.add('on'), i * 90));
+  }
+
+  /* ---------- serverdən təzə vəziyyət (fallback) ---------- */
+  async function refresh() {
+    try {
+      const res = await App.api('/api/state?room=' + room + '&role=player&token=' + session.token, { admin: false });
+      if (res && res.state) applyState(res.state);
+    } catch (e) { /* sus */ }
+  }
+
+  /* ---------- əsas render ---------- */
+  let prev = null;
+
+  function applyState(s) {
+    const wasNull = !state.data;
+    state.data = s;
+
+    if (!s.me) { location.href = '/register?room=' + room; return; }
+
+    seatBadge.textContent = I18N.t('common.participant') + ' ' + String(s.me.seat).padStart(2, '0');
+    playerName.textContent = s.me.fullName;
+    document.title = s.room.teamName + ' · ' + I18N.t('brand.project');
+
+    renderProgress(s);
+    renderTimer(s);
+    $('#overlayPause').classList.toggle('hide', s.room.status !== 'paused');
+    $('#finalTimer').textContent = App.fmtClock(s.room.status === 'running' ? Math.max(0, s.room.endsAt - App.Clock.now()) : s.room.remainingMs);
+
+    // gözləmə / sayğac
+    if (s.room.status === 'open') {
+      showStage('waiting');
+      if (wasNull) setTimeout(() => { location.href = '/lobby?room=' + room; }, 600);
+    } else if (s.room.status === 'countdown') {
+      overlayCountdown.classList.remove('hide');
+      const left = Math.max(0, Math.ceil((s.room.countdownEndsAt - App.Clock.now()) / 1000));
+      cdNum.textContent = left;
+      if (lastCountdown !== left) {
+        lastCountdown = left;
+        if (left > 0) Sound.play('countdown');
+      }
+      return;
+    } else {
+      overlayCountdown.classList.add('hide');
+    }
+
+    // crash intro
+    if ((s.room.status === 'running' || s.room.status === 'paused') && !crashShown &&
+        (Date.now() - (s.room.startAt || 0) < 20000 || !prev)) {
+      crashShown = true;
+      playCrashIntro();
+    }
+
+    // mərhələ seçimi
+    let stage;
+    if (s.final.solved) stage = 'success';
+    else if (s.room.status === 'time_over') stage = 'timeover';
+    else if (s.m3.solved) stage = 'final';
+    else if (s.m2.solved) stage = 'm3';
+    else if (s.m1.solved) stage = 'm2';
+    else stage = 'm1';
+
+    if (prev && prev.stage !== stage) playTransition(prev.stage, stage);
+
+    showStage(stage);
+
+    if (stage === 'm1') renderM1(s);
+    if (stage === 'm2') renderM2(s);
+    if (stage === 'm3') renderM3(s);
+    if (stage === 'final') { buildKeypad(); renderFinal(s); }
+    if (stage === 'success') {
+      if (!prev || !prev.s || !prev.s.final.solved) { }
+      $('#toResults').href = '/results?room=' + room;
+    }
+
+    if (prev) {
+      prev.stage = stage;
+      prev.s = s;
+    } else {
+      prev = { stage, s };
+    }
+  }
+
+  function playCrashIntro() {
+    const overlay = overlayCrash;
+    overlay.classList.remove('hide');
+    Sound.playForce('crash');
+    const lines = [
+      '> LINK A DOWN',
+      '> LINK B DOWN',
+      '> CORE SWITCH OFFLINE',
+      '> RECOVERY PROTOCOL REQUIRED'
+    ];
+    crashLog.innerHTML = '';
+    lines.forEach((l, i) => {
+      setTimeout(() => {
+        crashLog.innerHTML += l + '<br>';
+      }, 500 + i * 550);
+    });
+    setTimeout(() => {
+      overlay.classList.add('hide');
+      Sound.playForce('missionStart');
+    }, 4200);
+  }
+
+  function playTransition(from, to) {
+    let icon = App.icon('unlock'), title = '', text = '';
+    if (to === 'm2') {
+      icon = App.icon('unlock');
+      title = I18N.t('m1.solvedTitle');
+      text = I18N.t('m1.solvedText');
+      Sound.playForce('unlock');
+      setTimeout(() => Sound.playForce('missionComplete'), 500);
+    } else if (to === 'm3') {
+      icon = App.icon('map');
+      title = I18N.t('m2.allPlaced');
+      text = I18N.t('m3.finalPanel');
+      Sound.playForce('missionComplete');
+    } else if (to === 'final') {
+      icon = App.icon('satellite');
+      title = I18N.t('m3.solved');
+      text = I18N.t('m3.finalPanel');
+      Sound.playForce('missionComplete');
+      setTimeout(() => Sound.playForce('unlock'), 400);
+    } else if (to === 'success') {
+      runSuccessAnimation();
+      return;
+    } else if (to === 'timeover') {
+      Sound.playForce('wrong');
+      return;
+    }
+    overlayTransition.classList.remove('hide');
+    $('#transIcon').innerHTML = icon;
+    $('#transTitle').textContent = title;
+    $('#transText').textContent = text;
+    setTimeout(() => overlayTransition.classList.add('hide'), 2600);
+  }
+
+  /* ---------- hadisələr ---------- */
+  const live = new Live({
+    room,
+    token: session.token,
+    role: 'player',
+    onState: applyState,
+    onEvent: (ev) => {
+      if (!ev) return;
+      if (ev.type === 'action' && ev.seat !== session.seat) {
+        if (ev.action === 'm1.submit') Sound.play('notify');
+      }
+      if (ev.type === 'admin' && ev.action === 'extend') App.toast('+ ' + I18N.t('admin.extend'), 'success');
+      if (ev.type === 'status') {
+        const s = state.data;
+        if (s && s.room.status === 'running' && s.room.endsAt && App.Clock.now() >= s.room.endsAt) {
+          // server state yenilənəcək
+        }
+      }
+    },
+    onStatus: (st) => {
+      const map = {
+        live: ['common.connected', '#8ee06a'],
+        connecting: [I18N.t('common.connecting') || 'connecting', '#7e94a8'],
+        reconnecting: ['common.reconnecting', '#ffb3b5'],
+        polling: ['common.connected', '#8ee06a'],
+        offline: ['common.disconnected', '#ffb3b5']
+      };
+      const [key, color] = map[st] || map.connecting;
+      connText.textContent = I18N.t(key);
+      connText.style.color = color;
+    }
+  }).start();
+
+  setInterval(() => {
+    if (!state.data) return;
+    renderTimer(state.data);
+    if (state.data.room.status === 'countdown') {
+      const left = Math.max(0, Math.ceil((state.data.room.countdownEndsAt - App.Clock.now()) / 1000));
+      cdNum.textContent = left;
+    }
+  }, 250);
+
+  /* ---------- düymələr ---------- */
+  $('#shareBtn').addEventListener('click', async () => {
+    try {
+      await live.action('m1.confirmShare');
+      Sound.play('notify');
+      App.toast(I18N.t('m1.shareDone'), 'success');
+    } catch (e) { App.toast(App.errText(e.message), 'error'); }
+  });
+
+  $('#submitCode').addEventListener('click', async () => {
+    const code = currentCode();
+    try {
+      const res = await live.action('m1.submit', { code });
+      if (res.error) {
+        Sound.play('wrong');
+        App.toast(App.errText(res.error), 'error', 5000);
+        const host = $('#codeCells');
+        host.querySelectorAll('.digit-code__cell').forEach((c) => c.classList.add('is-error'));
+        setTimeout(() => host.querySelectorAll('.digit-code__cell').forEach((c) => c.classList.remove('is-error')), 600);
+      } else {
+        Sound.play('unlock');
+      }
+    } catch (e) { App.toast(App.errText(e.message), 'error'); }
+  });
+
+  $('#unlockBtn').addEventListener('click', async () => {
+    const key = ($('#moduleKey').value || '').replace(/\D/g, '');
+    if (key.length !== 4) { App.toast(I18N.t('err.BAD_CODE'), 'error'); Sound.play('wrong'); return; }
+    try {
+      const res = await live.action('m2.unlock', { key });
+      if (res.error) { Sound.play('wrong'); App.toast(App.errText(res.error), 'error'); }
+      else { Sound.play('unlock'); $('#moduleKey').value = ''; }
+    } catch (e) { App.toast(App.errText(e.message), 'error'); }
+  });
+
+  $('#moduleKey').addEventListener('input', (e) => {
+    e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4);
+  });
+
+  $('#placeBtn').addEventListener('click', async () => {
+    try {
+      const res = await live.action('m2.place');
+      if (res.error) { Sound.play('wrong'); App.toast(App.errText(res.error), 'error'); }
+      else { Sound.play('missionComplete'); }
+    } catch (e) { App.toast(App.errText(e.message), 'error'); }
+  });
+
+  $('#resetRoute').addEventListener('click', async () => {
+    try {
+      await live.action('m3.reset');
+      Sound.play('click');
+    } catch (e) { App.toast(App.errText(e.message), 'error'); }
+  });
+
+  $('#finalSubmit').addEventListener('click', submitFinal);
+
+  document.addEventListener('keydown', (e) => {
+    if (state.stage !== 'final' || !state.data || state.data.final.solved) return;
+    if (/^[0-9]$/.test(e.key)) pushDigit(e.key);
+    if (e.key === 'Backspace') { state.finalCode = state.finalCode.slice(0, -1); renderFinal(state.data); }
+    if (e.key === 'Enter') submitFinal();
+  });
+
+  document.addEventListener('langchange', () => {
+    App.$$('[data-icon]').forEach((el) => { el.innerHTML = App.icon(el.getAttribute('data-icon')); });
+  $('#cardLockIcon').innerHTML = App.icon('lock');
+  seatBadge.textContent = I18N.t('common.participant') + ' ' + String(session.seat).padStart(2, '0');
+    if (state.data) {
+      state.orderRendered = false;
+      applyState(state.data);
+    }
+  });
+})();
+</script>
+</body>
+</html>

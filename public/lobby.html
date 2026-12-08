@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#001c36" />
+  <title>Gözləmə otağı — Tam Siqnal</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2300315D'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%2300B6F9'/%3E%3C/svg%3E" />
+</head>
+<body>
+<div class="page">
+  <header class="topbar">
+    <div class="brand">
+      <div data-logo></div>
+      <div class="brand__project" data-i18n="brand.project">Tam siqnal</div>
+    </div>
+    <div class="topbar__right">
+      <div class="pill" id="connPill"><span class="dot dot--blink"></span><span data-i18n="common.connecting">Bağlanır…</span></div>
+      <button class="icon-btn" data-sound-toggle type="button" aria-label="Səs">🔊</button>
+      <div class="lang-switch">
+        <button data-lang-btn="az" type="button">AZ</button>
+        <button data-lang-btn="en" type="button">EN</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap" style="padding-top:clamp(20px,4vw,40px)">
+    <div class="stack" style="gap:22px">
+
+      <div class="row row--between">
+        <div>
+          <div class="eyebrow" data-i18n="lobby.title">Komanda gözləmə otağı</div>
+          <h1 style="font-size:clamp(24px,4.4vw,38px);margin:0" id="teamName">Komanda</h1>
+          <p class="muted small" style="margin:6px 0 0" data-i18n="lobby.lead">Beş əməkdaş hazır olduqda oyun avtomatik başlayacaq.</p>
+        </div>
+        <div class="center">
+          <div class="counter"><b id="counterNum">0</b><span>/5</span></div>
+          <div class="tiny muted" id="counterLabel">İştirakçı</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="panel-title">
+          <h3 data-i18n="common.team">Komanda</h3>
+          <div class="row" style="gap:8px">
+            <span class="pill pill--neutral"><span id="roomCode" class="mono">—</span></span>
+            <span class="pill" id="mySeatPill"><span class="dot"></span><span id="mySeatText">—</span></span>
+          </div>
+        </div>
+        <div class="seats" id="seats"></div>
+
+        <div class="divider"></div>
+        <div class="row row--between">
+          <div class="small muted" id="statusLine" data-i18n="lobby.waitingNote">Bütün komanda üzvləri hazır olana qədər gözləyin.</div>
+          <button class="btn btn--green" id="readyBtn" type="button" data-i18n="lobby.ready">HAZIRAM</button>
+        </div>
+      </div>
+
+      <div class="card card--flat" style="padding:16px 18px">
+        <div class="row small muted" style="gap:10px">
+          <span class="dot dot--off"></span>
+          <span data-i18n="lobby.soundHint">Qulaqlıqdan istifadə edin.</span>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="countdownOverlay" class="overlay hide">
+    <div>
+      <div class="eyebrow" data-i18n="lobby.startingIn">Oyun başlayır</div>
+      <div class="countdown-num" id="countdownNum">5</div>
+      <p class="muted" data-i18n="lobby.allReady">Hamı hazırdır! Oyun başlayır…</p>
+    </div>
+  </div>
+
+  <div id="exitOverlay" class="overlay hide" style="z-index:95">
+    <div class="card card--glow" style="max-width:460px">
+      <div class="eyebrow" data-i18n="common.error">Xəta</div>
+      <h2 id="exitTitle">Sessiya bitdi</h2>
+      <p class="muted small" id="exitText"></p>
+      <a class="btn" href="/register" id="exitBtn">Yenidən qeydiyyat</a>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <span>© Azerconnect Group · Tam siqnal</span>
+    <button class="btn btn--ghost btn--sm" id="leaveBtn" type="button" data-i18n="lobby.leave">Otaqdan çıx</button>
+  </footer>
+</div>
+
+<script src="/js/i18n.js"></script>
+<script src="/js/audio.js"></script>
+<script src="/js/common.js"></script>
+<script src="/js/net.js"></script>
+<script>
+(function () {
+  const room = (App.Params.get('room') || '').replace(/\D/g, '');
+  if (!room) { location.href = '/register'; return; }
+  let session = App.Session.load(room);
+  const urlToken = App.Params.get('token');
+  if (urlToken) {
+    session = { token: urlToken, seat: session && session.seat, name: session && session.name };
+    App.Session.save(room, session);
+    history.replaceState({}, '', '/lobby?room=' + room);
+  }
+  if (!session || !session.token) { location.href = '/register?room=' + room; return; }
+
+  let state = null;
+  let readyLocal = false;
+  let navigated = false;
+  let lastCountdownShown = null;
+
+  const seatsHost = document.getElementById('seats');
+  const counterNum = document.getElementById('counterNum');
+  const roomCodeEl = document.getElementById('roomCode');
+  const mySeatText = document.getElementById('mySeatText');
+  const readyBtn = document.getElementById('readyBtn');
+  const statusLine = document.getElementById('statusLine');
+  const connPill = document.getElementById('connPill');
+  const overlay = document.getElementById('countdownOverlay');
+  const countdownNum = document.getElementById('countdownNum');
+
+  roomCodeEl.textContent = room;
+  mySeatText.textContent = session.seat
+    ? I18N.t('common.participant') + ' ' + String(session.seat).padStart(2, '0')
+    : I18N.t('common.connecting');
+
+  const live = new Live({
+    room,
+    token: session.token,
+    role: 'player',
+    onState: render,
+    onStatus: (s) => {
+      const map = {
+        live: ['common.connected', 'pill'],
+        connecting: ['common.connecting', 'pill'],
+        reconnecting: ['common.reconnecting', 'pill--alert'],
+        polling: ['common.connected', 'pill'],
+        offline: ['common.disconnected', 'pill--alert']
+      };
+      const [key, cls] = map[s] || map.connecting;
+      connPill.className = cls || 'pill';
+      connPill.innerHTML = '<span class="dot ' + (s === 'live' || s === 'polling' ? '' : 'dot--alert dot--blink') + '"></span><span>' + I18N.t(key) + '</span>';
+    }
+  }).start();
+
+  function seatCard(p) {
+    const node = document.createElement('div');
+    node.className = 'seat' + (p.empty ? ' seat--empty' : '') +
+      (p.ready ? ' seat--ready' : '') +
+      (p.seat === session.seat ? ' seat--me' : '');
+    const no = String(p.seat).padStart(2, '0');
+    if (p.empty) {
+      node.innerHTML = '<div class="seat__no">İŞTİRAKÇI ' + no + '</div>' +
+        '<div class="seat__avatar" style="opacity:.4">–</div>' +
+        '<div class="seat__name muted">' + I18N.t('common.waiting') + '</div>' +
+        '<div class="seat__status seat__status--waiting"><span class="dot dot--off"></span>' + I18N.t('lobby.missing') + '</div>';
+      return node;
+    }
+    node.innerHTML =
+      '<div class="row row--between" style="gap:6px"><div class="seat__no">İŞTİRAKÇI ' + no + '</div>' +
+      '<span class="dot ' + (p.online ? '' : 'dot--off') + '" title="' + (p.online ? I18N.t('common.online') : I18N.t('common.offline')) + '"></span></div>' +
+      '<div class="row" style="gap:10px"><div class="seat__avatar">' + App.initials(p.firstName, p.lastName) + '</div>' +
+      '<div><div class="seat__name">' + p.fullName + (p.seat === session.seat ? ' <span class="tiny muted">(' + I18N.t('common.you') + ')</span>' : '') + '</div>' +
+      '<div class="seat__meta">' + p.position + '</div>' +
+      '<div class="seat__meta">' + p.department + '</div></div></div>' +
+      '<div class="seat__status ' + (p.ready ? 'seat__status--ready' : 'seat__status--waiting') + '">' +
+      '<span class="dot ' + (p.ready ? '' : 'dot--off') + '"></span>' +
+      (p.ready ? I18N.t('common.ready') : I18N.t('common.waiting')) + '</div>';
+    return node;
+  }
+
+  function render(s) {
+    const prev = state;
+    state = s;
+    document.getElementById('teamName').textContent = s.room.teamName;
+    counterNum.textContent = s.room.joined;
+    seatsHost.innerHTML = '';
+    s.team.forEach((p) => seatsHost.appendChild(seatCard(p)));
+
+    if (s.me && s.me.seat !== session.seat) {
+      session.seat = s.me.seat;
+      session.name = s.me.fullName;
+      App.Session.save(room, session);
+      mySeatText.textContent = I18N.t('common.participant') + ' ' + String(session.seat).padStart(2, '0');
+    }
+    const me = s.team.find((p) => p.seat === session.seat);
+    if (me) {
+      readyLocal = me.ready;
+      readyBtn.textContent = me.ready ? I18N.t('lobby.readyCancel') : I18N.t('lobby.ready');
+      readyBtn.classList.toggle('btn--green', !me.ready);
+      readyBtn.classList.toggle('btn--ghost', me.ready);
+    }
+    statusLine.textContent = s.room.ready === 5
+      ? I18N.t('lobby.allReady')
+      : I18N.t('lobby.waitingNote') + ' (' + s.room.ready + '/5)';
+
+    // səs: yeni iştirakçı qoşuldu
+    if (prev && s.room.joined > prev.room.joined) Sound.play('join');
+
+    if (s.room.status === 'countdown' && s.room.countdownEndsAt) {
+      overlay.classList.remove('hide');
+      tickCountdown(s.room.countdownEndsAt);
+    } else if (s.room.status === 'running' || s.room.status === 'paused' ||
+               s.room.status === 'finished' || s.room.status === 'time_over') {
+      goToPlay();
+    } else {
+      overlay.classList.add('hide');
+    }
+  }
+
+  function tickCountdown(endsAt) {
+    const left = Math.max(0, Math.ceil((endsAt - App.Clock.now()) / 1000));
+    if (left !== lastCountdownShown) {
+      lastCountdownShown = left;
+      countdownNum.textContent = left;
+      if (left > 0) Sound.play('countdown');
+      else Sound.play('countdownGo');
+    }
+    if (left <= 0) goToPlay();
+  }
+  setInterval(() => {
+    if (state && state.room.status === 'countdown' && state.room.countdownEndsAt) {
+      tickCountdown(state.room.countdownEndsAt);
+    }
+  }, 200);
+
+  function goToPlay() {
+    if (navigated) return;
+    navigated = true;
+    Sound.play('missionStart');
+    setTimeout(() => { location.href = '/play?room=' + room; }, 350);
+  }
+
+  readyBtn.addEventListener('click', async () => {
+    readyBtn.disabled = true;
+    try {
+      await live.action('ready');
+      Sound.play('click');
+    } catch (e) {
+      App.toast(App.errText(e.message), 'error');
+    } finally {
+      readyBtn.disabled = false;
+    }
+  });
+
+  document.getElementById('leaveBtn').addEventListener('click', () => {
+    if (!confirm(I18N.getLang() === 'az' ? 'Otaqdan çıxmaq istəyirsiniz? Qeydiyyatınız silinəcək.' : 'Leave the room? Your registration will be removed.')) return;
+    App.Session.clear(room);
+    location.href = '/';
+  });
+
+  document.addEventListener('langchange', () => {
+    mySeatText.textContent = I18N.t('common.participant') + ' ' + String(session.seat).padStart(2, '0');
+    if (state) render(state);
+  });
+
+  // sessiya etibarsızdırsa
+  setTimeout(() => {
+    if (!state) {
+      document.getElementById('exitOverlay').classList.remove('hide');
+      document.getElementById('exitTitle').textContent = I18N.t('common.reconnecting');
+      document.getElementById('exitText').textContent = I18N.t('common.networkError');
+      document.getElementById('exitBtn').href = '/register?room=' + room;
+    }
+  }, 9000);
+
+  // sessiya tokeni etibarsız olduqda polling xətası
+  window.addEventListener('unhandledrejection', (ev) => {
+    if (ev.reason && ev.reason.status === 401) {
+      document.getElementById('exitOverlay').classList.remove('hide');
+      document.getElementById('exitTitle').textContent = I18N.t('err.INVALID_TOKEN');
+      document.getElementById('exitText').textContent = I18N.t('reg.lead');
+      document.getElementById('exitBtn').href = '/register?room=' + room;
+    }
+  });
+})();
+</script>
+</body>
+</html>

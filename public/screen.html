@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#001c36" />
+  <title>Ümumi ekran — Tam Siqnal</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2300315D'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%2300B6F9'/%3E%3C/svg%3E" />
+  <style>
+    body { overflow-x: hidden; }
+    .screen-grid { display:grid; gap:22px; grid-template-columns: 1.35fr .65fr; align-items:start; }
+    @media (max-width: 900px) { .screen-grid { grid-template-columns: 1fr; } }
+    .screen-hero-timer { font-family: var(--mono); font-weight:700; font-size: clamp(56px, 12vw, 160px); line-height:.95; letter-spacing:.02em; }
+    .screen-network { position:absolute; inset:0; width:100%; height:100%; opacity:.35; z-index:0; }
+  </style>
+</head>
+<body>
+<div class="page">
+  <canvas class="screen-network" id="bgCanvas" aria-hidden="true"></canvas>
+
+  <header class="topbar">
+    <div class="brand">
+      <div data-logo></div>
+      <div class="brand__project" data-i18n="home.screen">Ümumi ekran</div>
+    </div>
+    <div class="topbar__right">
+      <div class="pill pill--neutral mono" id="roomPill">—</div>
+      <div class="pill" id="connPill"><span class="dot dot--blink"></span><span data-i18n="common.connecting">Bağlanır…</span></div>
+      <button class="icon-btn" data-sound-toggle type="button" aria-label="Səs">🔊</button>
+      <div class="lang-switch">
+        <button data-lang-btn="az" type="button">AZ</button>
+        <button data-lang-btn="en" type="button">EN</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap" style="position:relative;z-index:1;padding-top:clamp(16px,3vw,34px)">
+
+    <!-- otaq seçimi -->
+    <section id="pickRoom" class="card card--glow hide" style="max-width:520px;margin:10vh auto">
+      <div class="eyebrow">Azerconnect Group · Tam siqnal</div>
+      <h2 data-i18n="home.screen">Ümumi ekran</h2>
+      <p class="small muted" data-i18n="reg.roomCodeHint">6 rəqəmli kod — aparıcıdan və ya QR koddan</p>
+      <div class="field" style="margin-top:12px">
+        <label data-i18n="reg.roomCode">Oyun otağının kodu</label>
+        <input id="roomInput" class="code-input" type="text" inputmode="numeric" maxlength="6" placeholder="000000" />
+      </div>
+      <button class="btn btn--block" id="connectBtn" type="button" data-i18n="home.screen">Ümumi ekran</button>
+      <div class="small muted" id="pickErr" style="margin-top:10px;color:#ffb3b5"></div>
+    </section>
+
+    <div id="screenHost" class="hide">
+      <!-- gözləmə otağı -->
+      <section id="viewLobby" class="screen-body hide">
+        <div class="screen-grid">
+          <div class="stack">
+            <div>
+              <div class="eyebrow" data-i18n="lobby.title">Komanda gözləmə otağı</div>
+              <h1 class="screen-title" id="teamName">—</h1>
+              <p class="screen-sub" data-i18n="lobby.lead">Beş əməkdaş hazır olduqda oyun avtomatik başlayacaq.</p>
+            </div>
+            <div class="big-seats" id="bigSeats"></div>
+            <div class="card card--flat">
+              <div class="row row--between" style="margin-bottom:10px">
+                <span class="tiny muted" data-i18n="lobby.ready">Hazır</span>
+                <span class="mono" id="readyCounter">0/5</span>
+              </div>
+              <div class="signal-bar"><div class="signal-bar__track"><div class="signal-bar__fill" id="readyFill" style="width:0%"></div></div></div>
+            </div>
+          </div>
+          <div class="card center stack" style="justify-items:center">
+            <div class="eyebrow" data-i18n="admin.roomCode">Giriş kodu</div>
+            <div class="code-big" id="bigCode">------</div>
+            <div class="qr-box"><img id="qrImg" alt="QR" /></div>
+            <div class="tiny muted" id="joinUrl">—</div>
+            <p class="small muted" data-i18n="reg.roomCodeHint">6 rəqəmli kod — aparıcıdan və ya QR koddan</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- oyun -->
+      <section id="viewGame" class="screen-body hide">
+        <div class="screen-grid">
+          <div class="stack">
+            <div>
+              <div class="eyebrow" id="gameEyebrow">MISSION</div>
+              <div class="screen-hero-timer mono" id="bigTimer">45:00</div>
+              <div class="screen-sub" id="gameSub">—</div>
+            </div>
+
+            <div class="card card--flat">
+              <div class="row row--between" style="margin-bottom:10px">
+                <span class="tiny muted" data-i18n="results.progress">Şəbəkənin bərpası</span>
+                <span class="mono" id="bigPct">0%</span>
+              </div>
+              <div class="signal-bar">
+                <div class="signal-bar__track" style="height:16px"><div class="signal-bar__fill" id="bigFill" style="width:0%"></div></div>
+                <div class="signal-bar__legend"><span>OFFLINE</span><span>33%</span><span>66%</span><span>ONLINE</span></div>
+              </div>
+            </div>
+
+            <div class="screen-missions" id="missionCards"></div>
+          </div>
+
+          <div class="stack">
+            <div class="card card--flat">
+              <div class="panel-title"><h3 data-i18n="common.team">Komanda</h3><span class="pill pill--neutral mono" id="smallCode">—</span></div>
+              <div class="stack" id="teamMini" style="gap:10px"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- uğur -->
+      <section id="viewSuccess" class="success-screen hide">
+        <div class="success-ring"><span style="font-size:52px;color:#9ef07a" data-icon="satellite"></span></div>
+        <h1 data-i18n="success.restored">ŞƏBƏKƏ BƏRPA OLUNDU</h1>
+        <div class="big mono">TAM SİQNAL</div>
+        <p class="muted" data-i18n="success.completed">Missiya uğurla tamamlandı!</p>
+        <div class="row" style="justify-content:center;gap:30px;margin-top:10px">
+          <div class="center"><div class="tiny muted" data-i18n="final.timeUsed">İstifadə olunan vaxt</div><div class="mono" id="usedTime" style="font-size:26px">--:--</div></div>
+          <div class="center"><div class="tiny muted" data-i18n="results.progress">Şəbəkənin bərpası</div><div class="mono" style="font-size:26px;color:#8ee06a">100%</div></div>
+        </div>
+        <div class="values" data-values="compact" style="margin-top:22px;width:100%;max-width:1100px"></div>
+      </section>
+
+      <!-- vaxt bitdi -->
+      <section id="viewTimeOver" class="success-screen hide">
+        <div class="success-ring" style="border-color:rgba(229,72,77,.5)"><span style="font-size:52px;color:#ff9a9d" data-icon="clock"></span></div>
+        <h1 style="background:linear-gradient(180deg,#fff,#ff9a9d);-webkit-background-clip:text;background-clip:text;color:transparent" data-i18n="timeover.title">Vaxt bitdi</h1>
+        <p class="muted" data-i18n="timeover.text"></p>
+      </section>
+    </div>
+  </main>
+
+  <div id="countdownOverlay" class="overlay hide">
+    <div>
+      <div class="eyebrow" data-i18n="lobby.startingIn">Oyun başlayır</div>
+      <div class="countdown-num" id="cdNum">5</div>
+      <p class="muted" data-i18n="lobby.allReady">Hamı hazırdır! Oyun başlayır…</p>
+    </div>
+  </div>
+
+  <div id="crashOverlay" class="overlay hide">
+    <div>
+      <div class="crash-title glitch">NETWORK FAILURE</div>
+      <p style="font-size:clamp(14px,2vw,22px);color:#ffb3b5;letter-spacing:.2em">SIGNAL LOST · ŞƏBƏKƏ ÇÖKDÜ</p>
+    </div>
+  </div>
+
+  <div id="pauseOverlay" class="overlay hide">
+    <div><div class="eyebrow" data-i18n="admin.pause">Fasilə</div><h1>PAUSE</h1></div>
+  </div>
+</div>
+
+<script src="/js/i18n.js"></script>
+<script src="/js/audio.js"></script>
+<script src="/js/common.js"></script>
+<script src="/js/net.js"></script>
+<script>
+(function () {
+  const $ = App.$;
+  let room = (App.Params.get('room') || '').replace(/\D/g, '');
+  let state = null;
+  let live = null;
+  let crashShown = false;
+  let lastCd = null;
+  let net = null;
+
+  // ümumi ekran əsas səs mənbəyidir
+  Sound.setMode('device');
+  Sound.setEnabled(true);
+
+  document.addEventListener('DOMContentLoaded', () => {
+    App.$$('[data-icon]').forEach((el) => { el.innerHTML = App.icon(el.getAttribute('data-icon')); });
+    net = App.networkCanvas($('#bgCanvas'), { nodes: 22, linkDist: 220, speed: 0.22 });
+    if (room && room.length === 6) start();
+    else $('#pickRoom').classList.remove('hide');
+  });
+
+  $('#connectBtn').addEventListener('click', () => {
+    const v = ($('#roomInput').value || '').replace(/\D/g, '');
+    if (v.length !== 6) { $('#pickErr').textContent = I18N.t('reg.roomNotFound'); return; }
+    room = v;
+    history.replaceState({}, '', '/screen?room=' + room);
+    $('#pickRoom').classList.add('hide');
+    start();
+  });
+  $('#roomInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#connectBtn').click(); });
+
+  function start() {
+    if (live) live.stop();
+    $('#roomPill').textContent = 'ROOM ' + room;
+    const joinUrl = location.origin + '/register?room=' + room;
+    $('#qrImg').src = '/api/qr?text=' + encodeURIComponent(joinUrl);
+    $('#joinUrl').textContent = joinUrl;
+    $('#bigCode').textContent = room;
+    $('#smallCode').textContent = room;
+
+    live = new Live({
+      room,
+      role: 'screen',
+      onState: render,
+      onStatus: (st) => {
+        const pill = $('#connPill');
+        const livev = st === 'live' || st === 'polling';
+        pill.className = 'pill' + (livev ? '' : ' pill--alert');
+        pill.innerHTML = '<span class="dot ' + (livev ? '' : 'dot--alert dot--blink') + '"></span><span>' +
+          I18N.t(livev ? 'common.connected' : st === 'reconnecting' ? 'common.reconnecting' : 'common.connecting') + '</span>';
+      }
+    }).start();
+  }
+
+  function showView(id) {
+    ['viewLobby', 'viewGame', 'viewSuccess', 'viewTimeOver'].forEach((v) => {
+      const el = document.getElementById(v);
+      el.classList.toggle('hide', v !== id);
+      if (v === id) el.classList.remove('screen-body');
+    });
+    $('#screenHost').classList.remove('hide');
+  }
+
+  function render(s) {
+    const prev = state;
+    state = s;
+    $('#teamName').textContent = s.room.teamName;
+    $('#bigCode').textContent = s.room.code;
+
+    // gözləmə
+    if (s.room.status === 'open' || s.room.status === 'countdown') {
+      showView('viewLobby');
+      $('#bigSeats').innerHTML = s.team.map((p) => {
+        const no = String(p.seat).padStart(2, '0');
+        return '<div class="big-seat ' + (p.ready ? 'is-ready' : '') + '">' +
+          '<div class="big-seat__no">' + I18N.t('common.participant') + ' ' + no + '</div>' +
+          (p.empty
+            ? '<div class="big-seat__name muted">' + I18N.t('common.waiting') + '</div>'
+            : '<div class="big-seat__name">' + p.fullName + '</div>' +
+              '<div class="small muted">' + p.position + '</div>' +
+              '<div class="small muted">' + p.department + '</div>') +
+          '<div class="seat__status ' + (p.ready ? 'seat__status--ready' : 'seat__status--waiting') + '">' +
+          '<span class="dot ' + (p.ready ? '' : 'dot--off') + '"></span>' +
+          (p.empty ? I18N.t('lobby.missing') : p.ready ? I18N.t('common.ready') : I18N.t('common.waiting')) + '</div></div>';
+      }).join('');
+      $('#readyCounter').textContent = s.room.ready + '/5 · ' + s.room.joined + '/5';
+      $('#readyFill').style.width = (s.room.ready / 5 * 100) + '%';
+
+      if (s.room.status === 'countdown') {
+        $('#countdownOverlay').classList.remove('hide');
+        const left = Math.max(0, Math.ceil((s.room.countdownEndsAt - App.Clock.now()) / 1000));
+        $('#cdNum').textContent = left;
+        if (lastCd !== left) { lastCd = left; if (left > 0) Sound.play('countdown'); }
+      } else {
+        $('#countdownOverlay').classList.add('hide');
+      }
+      return;
+    }
+
+    $('#countdownOverlay').classList.add('hide');
+
+    if (s.final.solved || s.room.status === 'finished') {
+      showView('viewSuccess');
+      $('#usedTime').textContent = App.fmtClock(s.final.timeUsedMs || s.room.remainingMs);
+      if (!prev || !prev.final.solved) {
+        Sound.play('success');
+        setTimeout(() => Sound.play('restore'), 800);
+        if (net) net.restore();
+      }
+      return;
+    }
+
+    if (s.room.status === 'time_over') {
+      showView('viewTimeOver');
+      return;
+    }
+
+    showView('viewGame');
+    if (!prev || prev.room.status === 'open' || prev.room.status === 'countdown') {
+      if (net) { net.reset(); setTimeout(() => net.crash(), 300); }
+    }
+
+    // crash intro
+    if (!crashShown && s.room.startAt && Date.now() - s.room.startAt < 20000) {
+      crashShown = true;
+      $('#crashOverlay').classList.remove('hide');
+      Sound.play('crash');
+      setTimeout(() => { $('#crashOverlay').classList.add('hide'); Sound.play('missionStart'); }, 4200);
+    }
+
+    $('#pauseOverlay').classList.toggle('hide', s.room.status !== 'paused');
+
+    const pct = s.room.progress.percent;
+    $('#bigPct').textContent = pct + '%';
+    $('#bigFill').style.width = pct + '%';
+    if (prev && prev.room.progress.percent !== pct && pct > 0) Sound.play('missionComplete');
+    if (prev && !prev.m1.solved && s.m1.solved) net && net.restore();
+
+    const ms = s.room.status === 'paused' && s.room.pausedAt ? s.room.endsAt - s.room.pausedAt : Math.max(0, s.room.endsAt - App.Clock.now());
+    $('#bigTimer').textContent = App.fmtClock(ms);
+    $('#bigTimer').className = 'screen-hero-timer mono' + (ms < 60000 ? ' is-critical' : ms < 300000 ? ' is-warn' : '');
+
+    const activeMission = s.m1.solved ? (s.m2.solved ? 'm3' : 'm2') : 'm1';
+    $('#gameEyebrow').textContent = s.room.teamName + ' · ' + (I18N.getLang() === 'az' ? 'MİSSİYA' : 'MISSION') + ' ' + (activeMission === 'm1' ? '01' : activeMission === 'm2' ? '02' : '03');
+    $('#gameSub').textContent = I18N.t('mission.' + activeMission + '.name');
+    $('#missionCards').innerHTML = ['m1', 'm2', 'm3'].map((k, i) => {
+      const done = s.room.progress[k];
+      const active = !done && (i === 0 || s.room.progress['m' + i]);
+      return '<div class="big-seat ' + (done ? 'is-ready' : '') + '" style="min-height:auto">' +
+        '<div class="big-seat__no">0' + (i + 1) + ' · ' + I18N.t('mission.' + k + '.name') + '</div>' +
+        '<div class="row row--between"><span class="small muted">' + I18N.t('mission.value') + '</span>' +
+        '<span class="small">' + App.VALUES_META[i][I18N.getLang()] + '</span></div>' +
+        '<div class="seat__status ' + (done ? 'seat__status--ready' : 'seat__status--waiting') + '">' +
+        '<span class="dot ' + (done ? '' : 'dot--off') + '"></span>' +
+        (done ? I18N.t('stats.completed') : active ? I18N.t('admin.live') : I18N.t('common.waiting')) + '</div></div>';
+    }).join('');
+
+    $('#teamMini').innerHTML = s.team.map((p) => {
+      const no = String(p.seat).padStart(2, '0');
+      return '<div class="row row--between" style="gap:8px">' +
+        '<span class="mono" style="color:var(--blue)">' + no + '</span>' +
+        '<span class="grow" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (p.empty ? '—' : p.fullName) + '</span>' +
+        '<span class="dot ' + (p.online ? '' : 'dot--off') + '"></span></div>';
+    }).join('');
+  }
+
+  let lastSec = null;
+  setInterval(() => {
+    if (!state) return;
+    if (state.room.status === 'running' && state.room.endsAt) {
+      const ms = Math.max(0, state.room.endsAt - App.Clock.now());
+      $('#bigTimer').textContent = App.fmtClock(ms);
+      $('#bigTimer').className = 'screen-hero-timer mono' + (ms < 60000 ? ' is-critical' : ms < 300000 ? ' is-warn' : '');
+      if (ms <= 300000 && ms > 294000 && App.__warn5 !== state.room.code) {
+        App.__warn5 = state.room.code;
+        Sound.play('warn5');
+      }
+      if (ms <= 60000 && ms > 0) {
+        const sec = Math.ceil(ms / 1000);
+        if (sec !== lastSec) {
+          lastSec = sec;
+          if (sec % 5 === 0 || sec <= 10) Sound.play('tick60');
+        }
+      }
+    }
+    if (state.room.status === 'countdown') {
+      const left = Math.max(0, Math.ceil((state.room.countdownEndsAt - App.Clock.now()) / 1000));
+      $('#cdNum').textContent = left;
+    }
+  }, 300);
+
+  document.addEventListener('langchange', () => { if (state) render(state); });
+})();
+</script>
+</body>
+</html>

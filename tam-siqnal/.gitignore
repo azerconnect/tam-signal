@@ -1,0 +1,9 @@
+node_modules/
+npm-debug.log*
+data/db.json
+data/db.json.*
+test/screens/
+.DS_Store
+.wrangler/
+.dev.vars
+worker-build/

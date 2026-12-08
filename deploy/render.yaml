@@ -1,0 +1,23 @@
+# TAM SİQNAL — Node.js API üçün Render blueprint
+# Render → New → Blueprint → bu reponu seçin
+services:
+  - type: web
+    name: tam-siqnal-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm install --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: ADMIN_PASSWORD
+        sync: false          # Render dashboard-da özünüz təyin edin
+      - key: HOST
+        value: 0.0.0.0
+      # Otaqların server yenidən başladıqdan sonra da qalması üçün
+      # paid plan + disk əlavə edin və DATA_DIR-i ona yönəldin:
+      # disk:
+      #   name: tam-siqnal-data
+      #   mountPath: /var/data
+      #   sizeGB: 1
+      # envVars: DATA_DIR=/var/data
