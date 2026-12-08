@@ -1,0 +1,32 @@
+# TAM SİQNAL — Cloudflare Workers konfiqurasiyası (tam sıfır server)
+# Deploy: npx wrangler deploy -c wrangler.workers.toml
+# Konfiqurasiya faylı: wrangler.workers.toml (Pages variantına mane olmasın deyə ayrı ad)
+name = "reconnect"
+main = "worker/index.js"
+compatibility_date = "2025-06-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Statik sayt (HTML/CSS/JS) — Workers Static Assets
+[assets]
+directory = "./public"
+binding = "ASSETS"
+html_handling = "auto-trailing-slash"
+not_found_handling = "none"
+
+# Hər otaq üçün bir Durable Object
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "RoomDO"
+
+# Otaq kodlarının reyestri
+[[durable_objects.bindings]]
+name = "REGISTRY"
+class_name = "RegistryDO"
+
+# SQLite əsaslı DO sinifləri (pulsuz plan üçün)
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RoomDO", "RegistryDO"]
+
+[observability]
+enabled = true
