@@ -119,7 +119,7 @@ h1, h2, h3, h4 { margin: 0 0 0.4em; line-height: 1.15; letter-spacing: -0.01em; 
   .logo-slot__text b { font-size: 11px; letter-spacing: 0.1em; }
   .logo-slot__text span { display: none; }
   .lang-switch button { padding: 8px 10px; }
-  .icon-btn { width: 38px; height: 38px; }
+  .icon-btn { width: 38px; height: 44px; }
   .pill { font-size: 10px; padding: 5px 10px; }
 }
 
@@ -150,6 +150,61 @@ h1, h2, h3, h4 { margin: 0 0 0.4em; line-height: 1.15; letter-spacing: -0.01em; 
   inset: 7px;
   border: 2px solid #001c36;
   border-radius: 3px;
+}
+
+/* ---- real loqo yerləşdirildikdə (public/img/logo.svg) ---- */
+.logo-slot__mark--img {
+  width: auto;
+  height: auto;
+  background: none;
+  border-radius: 0;
+}
+.logo-slot__mark--img::after { display: none; }
+.logo-slot__img {
+  display: block;
+  height: 34px;
+  width: auto;
+  max-width: 190px;
+  object-fit: contain;
+}
+
+/* kvadrat/nisbətən hündür loqo → daha böyük göstər */
+html.logo-square .logo-slot__img { height: 44px; max-width: 120px; }
+
+/* tünd loqo (məs. azerconnect GROUP) → açıq "çip" fonu ki, görünsün.
+   Açıq rəngli loqo aşkarlansa (html.logo-light) çip söndürülür. */
+.logo-slot__mark--img {
+  background: #F6FAFD;
+  padding: 4px 8px;
+  border-radius: 10px;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+}
+.logo-slot__mark--img .logo-slot__img { height: 44px; }
+html.logo-square .logo-slot__mark--img .logo-slot__img { height: 40px; }
+html.logo-light .logo-slot__mark--img {
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+html.logo-light .logo-slot__mark--img .logo-slot__img { height: 34px; }
+/* loqo varsa placeholder çərçivəsi tamamilə yox olur */
+html.has-logo .logo-slot {
+  border: 0;
+  background: transparent;
+  padding: 4px 2px;
+  min-height: 0;
+}
+html.has-logo .logo-slot__text { display: none; }
+.value-card__img { display: block; width: 26px; height: 26px; object-fit: contain; opacity: 0.95; }
+
+@media (max-width: 760px) {
+  .logo-slot__img { height: 28px; max-width: 140px; }
+  html.logo-square .logo-slot__img { height: 38px; max-width: 96px; }
+  .logo-slot__mark--img .logo-slot__img { height: 26px; }
+  html.logo-square .logo-slot__mark--img .logo-slot__img { height: 34px; }
+  .logo-slot__mark--img { padding: 4px 7px; }
+  html.logo-light .logo-slot__mark--img .logo-slot__img { height: 28px; }
 }
 
 .logo-slot__text { display: flex; flex-direction: column; line-height: 1.1; }

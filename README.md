@@ -154,6 +154,29 @@ Workers rejimi: **API 63/63 · WebSocket 24/24 · Brauzer 14/14** (push gecikmə
 
 ---
 
+## 8.1. Loqo və brend qrafikası
+
+**Hazır:** `public/img/logo.png` (şəffaf fonlu azerconnect GROUP loqosu) və `public/img/favicon.png` əlavə olunub — başlıqda avtomatik görünür, tünd loqo üçün açıq «çip» fonu avtomatik qurulur.
+
+Loqo dəyişdirmək üçün **kod dəyişmək lazım deyil** — sadəcə faylı əvəz edin (`logo.svg` prioritetlidir):
+
+| Fayl | Nə üçün |
+|---|---|
+| `public/img/logo.svg` (və ya `.png` / `.webp`) | Başlıqdaki loqo — bütün səhifələrdə |
+| `public/img/value-1.svg` … `value-3.svg` | Dəyər ikonları (yoxsa `◇`) |
+| `public/img/favicon.svg` və ya `.png` | Brauzer nişanı |
+
+Şəkil varsa avtomatik istifadə olunur, yoxsa placeholder qalır (`App.Brand` — `public/js/common.js`).
+Tələblər: şəffaf fon, açıq rəng (tünd interfeys), enli format (hündürlük avtomatik 30 px, mobil 24 px).
+Ətraflı: [`public/img/README.md`](public/img/README.md).
+
+```bash
+cp logo.svg public/img/logo.svg
+git add public/img && git commit -m "loqo" && git push
+```
+
+---
+
 ## 9. Cloudflare-ə deploy
 
 Tam təlimat: **[DEPLOY.md](DEPLOY.md)**. İki işlək variant var:

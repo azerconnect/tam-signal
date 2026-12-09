@@ -357,9 +357,104 @@
     ta.remove();
   }
 
+  /* ---------------- brend qrafikası (loqo / dəyər ikonları) ----------------
+     Şəkil varsa avtomatik istifadə olunur, yoxsa placeholder qalır:
+       public/img/logo.svg      → başlıqdaki loqo (yoxsa logo.png / logo.webp)
+       public/img/value-1..3.svg → dəyər ikonları (yoxsa ◇ placeholder)
+       public/img/favicon.svg|png → brauzer nişanı
+  */
+  const Brand = {
+    logo: null,
+    values: {},
+    favicon: null,
+    ready: false,
+    probe(src) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve(src);
+        img.onerror = () => resolve(null);
+        img.src = src;
+      });
+    },
+    async load() {
+      if (this.ready) return;
+      this.ready = true;
+      const logo = await this.probe('/img/logo.svg') || await this.probe('/img/logo.png') || await this.probe('/img/logo.webp');
+      this.logo = logo;
+      for (let i = 1; i <= 3; i++) {
+        const src = (await this.probe('/img/value-' + i + '.svg')) || (await this.probe('/img/value-' + i + '.png'));
+        if (src) this.values[i] = src;
+      }
+      this.favicon = (await this.probe('/img/favicon.svg')) || (await this.probe('/img/favicon.png'));
+      if (this.logo) await this.inspect();
+      if (this.favicon) {
+        let link = document.querySelector('link[rel="icon"]');
+        if (!link) {
+          link = document.createElement('link');
+          link.rel = 'icon';
+          document.head.appendChild(link);
+        }
+        link.href = this.favicon;
+      }
+      this.paint();
+    },
+    // loqonun tünd/açıq olmasını və formasını ölçür → CSS sinifləri
+    inspect() {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          this.ratio = img.naturalWidth / img.naturalHeight;
+          try {
+            const c = document.createElement('canvas');
+            c.width = 48;
+            c.height = Math.max(1, Math.round(48 * img.naturalHeight / img.naturalWidth));
+            const ctx = c.getContext('2d');
+            ctx.drawImage(img, 0, 0, c.width, c.height);
+            const px = ctx.getImageData(0, 0, c.width, c.height).data;
+            let sum = 0, n = 0;
+            for (let i = 0; i < px.length; i += 4) {
+              if (px[i + 3] < 40) continue;
+              sum += (0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]) / 255;
+              n++;
+            }
+            this.luminance = n ? sum / n : 0.4;
+          } catch (e) { this.luminance = 0.4; }
+          resolve();
+        };
+        img.onerror = () => resolve();
+        img.src = this.logo;
+      });
+    },
+    paint() {
+      if (this.logo) {
+        const root = document.documentElement;
+        // standart hal: açıq «çip» fonu (tünd loqolar üçün); açıq loqo aşkarlansa çip söndürülür
+        if (typeof this.luminance === 'number' && this.luminance >= 0.62) root.classList.add('logo-light');
+        if (typeof this.ratio === 'number' && this.ratio < 1.35) root.classList.add('logo-square');
+      }
+      if (this.logo) {
+        document.documentElement.classList.add('has-logo');
+        $$('.logo-slot').forEach((slot) => {
+          const mark = slot.querySelector('.logo-slot__mark');
+          if (mark) {
+            mark.classList.add('logo-slot__mark--img');
+            mark.innerHTML = '<img class="logo-slot__img" alt="' + I18N.t('brand.company') + '" src="' + this.logo + '">';
+          }
+        });
+      }
+      const icons = $$('.value-card__icon');
+      icons.forEach((host, idx) => {
+        const src = this.values[idx + 1];
+        if (src) host.innerHTML = '<img class="value-card__img" alt="" src="' + src + '">';
+      });
+    }
+  };
+
   function renderLogoAndValues() {
     $$('[data-logo]').forEach((host) => { host.innerHTML = logoMarkup(); });
     $$('[data-values]').forEach((host) => { host.innerHTML = valuesMarkup(host.getAttribute('data-values')); });
+    Brand.load();
+    if (Brand.ready && (Brand.logo || Object.keys(Brand.values).length)) Brand.paint();
   }
 
   function mountTopbar() {
@@ -376,6 +471,6 @@
   global.App = {
     $, $$, el, icon, ICONS, fmtClock, fmtDuration, fmtDateTime, toast, Clock, Params, Session, api,
     errText, logoMarkup, valuesMarkup, networkCanvas, pulse, initials, copyText, mountTopbar,
-    VALUES_META
+    VALUES_META, Brand
   };
 })(window);
